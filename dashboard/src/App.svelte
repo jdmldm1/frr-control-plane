@@ -3,16 +3,20 @@
   import { app, connect, select } from './lib/state.svelte.js';
   import { stateColor, severityColor, fmtTime, fmtMs } from './lib/util.js';
   import Reach from './lib/Reach.svelte';
+  import Incidents from './lib/Incidents.svelte';
+  import Config from './lib/Config.svelte';
+  import ReplayBar from './lib/ReplayBar.svelte';
+  import { startReplay } from './lib/state.svelte.js';
   import LinkTable from './lib/LinkTable.svelte';
   import EventLog from './lib/EventLog.svelte';
   import PathPicker from './lib/PathPicker.svelte';
   import NodeDetail from './lib/NodeDetail.svelte';
   import LinkDetail from './lib/LinkDetail.svelte';
 
-  const views = ['graph', 'map', 'reachability', 'links', 'events'];
-  let view = $state(location.hash.slice(1) || 'graph');
+  const views = ['graph', 'map', 'incidents', 'reachability', 'links', 'config', 'events'];
+  // The current tab lives in app state so other views (e.g. incident replay) can switch it.
   $effect(() => {
-    location.hash = view;
+    location.hash = app.view;
   });
 
   onMount(connect);
@@ -45,24 +49,34 @@
       {#if app.topo?.lastConvergenceMs != null}<span>last convergence <b>{app.topo.lastConvergenceMs === 0 && app.topo.convergenceTiming === "poll" ? "within 1 poll" : fmtMs(app.topo.lastConvergenceMs)}</b>
         <small class="muted" title="kernel = netlink timestamps (ms precision); poll = snapshot diffs">({app.topo.convergenceTiming})</small></span>{/if}
     </div>
+    {#if app.live?.openIncidents}
+      <button class="inc" onclick={() => (app.view = 'incidents')}>⚠ {app.live.openIncidents} open incident{app.live.openIncidents > 1 ? 's' : ''}</button>
+    {/if}
+    {#if app.replay}
+      <span class="replaying">REPLAY</span>
+    {:else}
+      <button onclick={() => startReplay(null)} title="scrub through the last hour as this node saw it">⏮ replay</button>
+    {/if}
     <span class="conn" class:ok={app.connected}>{app.connected ? 'live' : 'reconnecting…'}</span>
   </header>
 
   <nav>
     {#each views as v}
-      <button class:active={view === v} onclick={() => (view = v)}>{v}</button>
+      <button class:active={app.view === v} onclick={() => (app.view = v)}>{v}</button>
     {/each}
   </nav>
 
   <main>
     <div class="view">
       <!-- Cytoscape and Leaflet are loaded only when their view is opened. -->
-      {#if view === 'graph'}{#await import('./lib/GraphView.svelte') then m}<m.default />{/await}
-      {:else if view === 'map'}{#await import('./lib/MapView.svelte') then m}<m.default />{/await}
-      {:else if view === 'reachability'}<Reach />
-      {:else if view === 'links'}<LinkTable />
+      {#if app.view === 'graph'}{#await import('./lib/GraphView.svelte') then m}<m.default />{/await}
+      {:else if app.view === 'map'}{#await import('./lib/MapView.svelte') then m}<m.default />{/await}
+      {:else if app.view === 'reachability'}<Reach />
+      {:else if app.view === 'incidents'}<Incidents />
+      {:else if app.view === 'config'}<Config />
+      {:else if app.view === 'links'}<LinkTable />
       {:else}<EventLog />{/if}
-      {#if (view === 'graph' || view === 'map') && app.topo}
+      {#if (app.view === 'graph' || app.view === 'map') && app.topo}
         <div class="legend">
           <span><i style="background:{stateColor.up}"></i>up</span>
           <span><i style="background:{stateColor.degraded}"></i>degraded</span>
@@ -72,6 +86,7 @@
           <span class="muted">solid = measured here · faint = OSPF database · dotted = inferred from routes · arrow = direction · thickness = throughput</span>
         </div>
       {/if}
+      {#if app.view === 'graph' || app.view === 'map'}<ReplayBar />{/if}
     </div>
 
     <aside>
@@ -82,8 +97,8 @@
         {#key app.selected.id}<LinkDetail id={app.selected.id} />{/key}
       {:else}
         <section>
-          <h3>Recent events</h3>
-          {#each app.events.slice(0, 25) as e (e.id)}
+          <h3>{app.replay ? 'Events up to ' + new Date(app.replay.t).toLocaleTimeString([], { hour12: false }) : 'Recent events'}</h3>
+          {#each (app.replay ? app.replay.events : app.events).slice(0, 25) as e (e.id)}
             <button class="ev" onclick={() => (e.kind === 'link' ? select('link', e.subject) : e.subject !== 'cluster' && select('node', e.subject))}>
               <small>{fmtTime(e.time)}</small>
               <span style="color:{severityColor[e.severity]}">●</span>
@@ -142,6 +157,21 @@
     margin-left: 4px;
     font-size: 11px;
     font-weight: 600;
+  }
+  .inc {
+    background: #7f1d1d;
+    border-color: #ef4444;
+    animation: blink 1.4s infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0.6;
+    }
+  }
+  .replaying {
+    color: #a5b4fc;
+    font-weight: 700;
+    letter-spacing: 1px;
   }
   .conn {
     font-size: 12px;

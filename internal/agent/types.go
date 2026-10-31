@@ -16,6 +16,9 @@ type Config struct {
 	// Link is "degraded" above either of these.
 	DegradedLatencyMs float64 `json:"degradedLatencyMs"`
 	DegradedLossPct   float64 `json:"degradedLossPct"`
+	// A remote node is degraded when the end-to-end RTT to it exceeds this
+	// (multi-hop paths are naturally slower than one link).
+	DegradedE2ELatencyMs float64 `json:"degradedE2eLatencyMs"`
 	// Link is "down" at or above this loss.
 	DownLossPct float64 `json:"downLossPct"`
 	// Default link costs where the protocol carries no per-link metric.
@@ -31,7 +34,7 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		DegradedLatencyMs: 50, DegradedLossPct: 2, DownLossPct: 50,
+		DegradedLatencyMs: 50, DegradedLossPct: 2, DownLossPct: 50, DegradedE2ELatencyMs: 150,
 		BGPCost: 10, StaticCost: 10, ForgetAfter: 10 * time.Minute, HistorySize: 300, MaxEvents: 1000,
 	}
 }
@@ -147,6 +150,8 @@ type Topology struct {
 	// ConvergenceTiming is "kernel" (netlink timestamps, ms precision) or
 	// "poll" (snapshot diffs, precision = polling interval).
 	ConvergenceTiming string `json:"convergenceTiming,omitempty"`
+	// OpenIncidents counts incidents not yet resolved.
+	OpenIncidents int `json:"openIncidents"`
 }
 
 // Event is one entry in the event log.

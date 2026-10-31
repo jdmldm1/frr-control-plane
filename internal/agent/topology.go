@@ -544,6 +544,10 @@ func (s *Store) recomputeLocked(now time.Time) {
 		}
 	}
 	v.discover()
+	s.addrNames = make(map[string]string, len(v.addr))
+	for a, rid := range v.addr {
+		s.addrNames[a] = v.name(rid)
+	}
 	v.localLinks()
 	v.lsdbLinks()
 	v.routeLinks()
@@ -620,7 +624,17 @@ func (s *Store) recomputeLocked(now time.Time) {
 			if lo6 := v.lo6[rid]; lo6 != "" {
 				s.targets = append(s.targets, model.ProbeTarget{Node: nv.ID, Address: lo6})
 			}
-			if prev, ok := s.nodeStatus[nv.ID]; ok && prev != nv.Status && nv.Status != StatusUnknown && prev != StatusUnknown {
+			prev, ok := s.nodeStatus[nv.ID]
+			// Hysteresis: healthy <-> degraded must hold for two polls before it
+			// counts (RTTs hovering at a threshold would flap). Down and recovery
+			// from down are reported at once.
+			if ok && prev != nv.Status && prev != StatusDown && nv.Status != StatusDown && s.statusCandidate[nv.ID] != nv.Status {
+				s.statusCandidate[nv.ID] = nv.Status
+				nv.Status = prev
+			} else {
+				delete(s.statusCandidate, nv.ID)
+			}
+			if ok && prev != nv.Status && nv.Status != StatusUnknown && prev != StatusUnknown {
 				severity := map[string]string{StatusHealthy: "info", StatusDegraded: "warning", StatusDown: "error"}[nv.Status]
 				detail := fmt.Sprintf("%s -> %s", prev, nv.Status)
 				if len(nv.Reasons) > 0 {
@@ -662,20 +676,30 @@ func (s *Store) recomputeLocked(now time.Time) {
 	}
 
 	s.checkConvergence(now)
+	s.updateIncidents(now, links, nodes)
 
 	timing := "poll"
 	if s.kernelTimed {
 		timing = "kernel"
 	}
+	open := 0
+	for _, inc := range s.incidents {
+		if inc.Status != "resolved" {
+			open++
+		}
+	}
 	s.topo = Topology{Self: s.self, GeneratedAt: now.UTC(), Nodes: nodes, Links: links, Config: s.cfg,
-		LastConvergenceMs: s.conv.lastMs, ConvergenceTiming: timing}
+		LastConvergenceMs: s.conv.lastMs, ConvergenceTiming: timing, OpenIncidents: open}
 	topo := s.topo
 	s.broadcastLocked(StreamMessage{Type: "topology", Topology: &topo})
 	if s.hist != nil {
-		if err := s.hist.write(now, nodeRows, linkRows, s.pending); err != nil && now.Sub(s.histErr) > time.Minute {
+		if err := s.hist.write(now, nodeRows, linkRows, s.pending, s.dirtyIncidentList(), &topo); err != nil && now.Sub(s.histErr) > time.Minute {
 			s.histErr = now
 			log.Printf("history: %v", err)
 		}
+	} else {
+		s.frames.add(topo)
+		clear(s.dirtyIncidents)
 	}
 	if len(s.pending) > 0 {
 		s.broadcastLocked(StreamMessage{Type: "events", Events: s.pending})
@@ -765,6 +789,9 @@ func (v *view) nodeView(r *router) NodeView {
 	if e, ok := s.registry[nv.ID]; ok {
 		nv.Position = &model.Position{Lat: e.Lat, Lng: e.Lng}
 	}
+	if p, ok := s.livePos[nv.ID]; ok {
+		nv.Position = &p
+	}
 	if nv.Self {
 		if nv.Position == nil {
 			nv.Position = v.snap.Position
@@ -796,7 +823,7 @@ func (v *view) nodeView(r *router) NodeView {
 			nv.Status = StatusDegraded
 			nv.Reasons = append(nv.Reasons, fmt.Sprintf("end-to-end probe loss %.0f%%", loss))
 		}
-		if lat > s.cfg.DegradedLatencyMs {
+		if lat > s.cfg.DegradedE2ELatencyMs {
 			nv.Status = StatusDegraded
 			nv.Reasons = append(nv.Reasons, fmt.Sprintf("end-to-end RTT %.1f ms", lat))
 		}

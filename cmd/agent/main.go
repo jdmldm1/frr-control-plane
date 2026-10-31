@@ -26,26 +26,30 @@ func main() {
 	hostname, _ := os.Hostname()
 	cfg := agent.DefaultConfig()
 	var (
-		node     = flag.String("node", env("NODE_NAME", hostname), "this node's name")
-		addr     = flag.String("addr", env("LISTEN_ADDR", ":8080"), "dashboard/API listen address")
-		static   = flag.String("static", env("DASHBOARD_DIR", "dashboard/dist"), "dashboard build directory; empty disables")
-		registry = flag.String("registry", env("REGISTRY_FILE", ""), "JSON file: node name -> {routerId, lat, lng}")
-		interval = flag.Duration("interval", envDuration("INTERVAL", 2*time.Second), "polling interval (1s-5s recommended)")
-		vtysh    = flag.String("vtysh", env("VTYSH", "vtysh"), "path to vtysh")
-		echoPort = flag.Int("echo-port", envInt("ECHO_PORT", 7946), "UDP port for the probe echo responder")
-		sysfs    = flag.String("sysfs", env("SYSFS_NET", "/sys/class/net"), "sysfs net dir for counter fallback; empty disables")
-		once     = flag.Bool("once", false, "collect one snapshot, print it as JSON and exit")
-		simulate = flag.Bool("simulate", false, "simulate a 5-router mesh and monitor it as -node (default frr-chi)")
-		chaos    = flag.Bool("chaos", true, "with -simulate, inject random faults")
-		histDB   = flag.String("history-db", env("HISTORY_DB", ""), "SQLite file for persistent history and events; empty keeps history in memory")
-		retain   = flag.Duration("retention", envDuration("RETENTION", 7*24*time.Hour), "how long to keep history in the database")
-		webhook  = flag.String("alert-webhook", env("ALERT_WEBHOOK", ""), "POST alerts here (Slack-compatible JSON); empty disables")
-		alertSev = flag.String("alert-min-severity", env("ALERT_MIN_SEVERITY", "warning"), "lowest severity to alert on: info, warning, error")
-		slowN    = flag.Int("slow-every", envInt("SLOW_EVERY", 5), "refresh OSPF database, BGP table and neighbor identities every N polls")
-		oneWay   = flag.Bool("one-way", env("ONE_WAY", "true") == "true", "measure one-way delay (needs synchronized clocks; auto-hidden when they disagree)")
+		node       = flag.String("node", env("NODE_NAME", hostname), "this node's name")
+		addr       = flag.String("addr", env("LISTEN_ADDR", ":8080"), "dashboard/API listen address")
+		static     = flag.String("static", env("DASHBOARD_DIR", "dashboard/dist"), "dashboard build directory; empty disables")
+		registry   = flag.String("registry", env("REGISTRY_FILE", ""), "JSON file: node name -> {routerId, lat, lng}")
+		interval   = flag.Duration("interval", envDuration("INTERVAL", 2*time.Second), "polling interval (1s-5s recommended)")
+		vtysh      = flag.String("vtysh", env("VTYSH", "vtysh"), "path to vtysh")
+		echoPort   = flag.Int("echo-port", envInt("ECHO_PORT", 7946), "UDP port for the probe echo responder")
+		sysfs      = flag.String("sysfs", env("SYSFS_NET", "/sys/class/net"), "sysfs net dir for counter fallback; empty disables")
+		once       = flag.Bool("once", false, "collect one snapshot, print it as JSON and exit")
+		simulate   = flag.Bool("simulate", false, "simulate a 5-router mesh and monitor it as -node (default frr-chi)")
+		chaos      = flag.Bool("chaos", true, "with -simulate, inject random faults")
+		histDB     = flag.String("history-db", env("HISTORY_DB", ""), "SQLite file for persistent history and events; empty keeps history in memory")
+		retain     = flag.Duration("retention", envDuration("RETENTION", 7*24*time.Hour), "how long to keep history in the database")
+		webhook    = flag.String("alert-webhook", env("ALERT_WEBHOOK", ""), "POST alerts here (Slack-compatible JSON); empty disables")
+		alertSev   = flag.String("alert-min-severity", env("ALERT_MIN_SEVERITY", "warning"), "lowest severity to alert on: info, warning, error")
+		slowN      = flag.Int("slow-every", envInt("SLOW_EVERY", 5), "refresh OSPF database, BGP table and neighbor identities every N polls")
+		oneWay     = flag.Bool("one-way", env("ONE_WAY", "true") == "true", "measure one-way delay (needs synchronized clocks; auto-hidden when they disagree)")
+		replayKeep = flag.Duration("replay-retention", envDuration("REPLAY_RETENTION", 6*time.Hour), "how long to keep topology frames for replay (about 5 KB each per poll)")
+		simMove    = flag.Bool("sim-move", false, "with -simulate, fly frr-den around the western US; delays follow distance")
+		simSpeed   = flag.Float64("sim-speed", 20000, "with -sim-move, speed in km/h")
 	)
 	flag.Float64Var(&cfg.DegradedLatencyMs, "degraded-latency-ms", cfg.DegradedLatencyMs, "link degraded above this RTT (or one-way x2)")
 	flag.Float64Var(&cfg.DegradedLossPct, "degraded-loss-pct", cfg.DegradedLossPct, "link degraded above this probe loss")
+	flag.Float64Var(&cfg.DegradedE2ELatencyMs, "degraded-e2e-latency-ms", cfg.DegradedE2ELatencyMs, "remote node degraded above this end-to-end RTT")
 	flag.Float64Var(&cfg.DownLossPct, "down-loss-pct", cfg.DownLossPct, "link down at or above this probe loss")
 	flag.Float64Var(&cfg.BGPCost, "bgp-cost", cfg.BGPCost, "path cost of a BGP link")
 	flag.Float64Var(&cfg.StaticCost, "static-cost", cfg.StaticCost, "path cost of a static link")
@@ -86,6 +90,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("history: %v", err)
 		}
+		h.ReplayRetention = *replayKeep
 		defer h.Close()
 		if err := store.UseHistory(h); err != nil {
 			log.Fatalf("history: %v", err)
@@ -104,6 +109,13 @@ func main() {
 		sim, err := agent.NewSimulator(store, *interval, *node)
 		if err != nil {
 			log.Fatal(err)
+		}
+		store.UseTracer(sim.Trace)
+		if *simMove {
+			west := []model.Position{{Lat: 40.76, Lng: -111.89}, {Lat: 47.61, Lng: -122.33}, {Lat: 37.77, Lng: -122.42}, {Lat: 34.05, Lng: -118.24}}
+			if err := sim.Move("frr-den", west, *simSpeed, 3000); err != nil {
+				log.Fatal(err)
+			}
 		}
 		go sim.Run(ctx, *chaos)
 		mux.HandleFunc("POST /api/v1/sim/fault", sim.HandleFault)
@@ -134,6 +146,16 @@ func main() {
 				}
 			}
 		}()
+		// Traceroute from this node's router ID (Linux raw sockets).
+		store.UseTracer(func(ctx context.Context, dst string, flows int) ([]model.TraceFlow, error) {
+			src := ""
+			for _, n := range store.Topology().Nodes {
+				if n.Self {
+					src = n.RouterID
+				}
+			}
+			return collector.Trace(ctx, src, dst, *echoPort, flows, 12)
+		})
 		log.Printf("monitoring local FRR on %s every %s", *node, *interval)
 	}
 

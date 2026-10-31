@@ -7,9 +7,11 @@ import (
 	"math"
 	"math/rand/v2"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
+	"frr-metrics/internal/geo"
 	"frr-metrics/internal/graph"
 	"frr-metrics/internal/model"
 )
@@ -27,6 +29,13 @@ type Simulator struct {
 	links    []*simLink
 	rng      *rand.Rand
 	last     time.Time
+
+	// Movement: when route is set, mobile travels it and link delays follow
+	// the distance between nodes (fibre delay; loss beyond rangeKm).
+	route   *geo.Route
+	mobile  int
+	rangeKm float64
+	start   time.Time
 }
 
 type simNode struct {
@@ -39,18 +48,20 @@ type simNode struct {
 }
 
 type simLink struct {
-	a, b     int
-	proto    string
-	subnet   int
-	baseLat  float64 // one-way, ms
-	bps      float64 // offered load a->b; b->a is 60% of it
-	down     bool
-	extraLat float64 // added one-way delay when sending from slowFrom (like netem)
-	slowFrom int
-	loss     float64
-	until    time.Time // auto-clear time for faults
-	bytesAB  uint64
-	bytesBA  uint64
+	a, b      int
+	proto     string
+	subnet    int
+	baseLat   float64 // one-way, ms
+	bps       float64 // offered load a->b; b->a is 60% of it
+	down      bool
+	extraLat  float64 // added one-way delay when sending from slowFrom (like netem)
+	slowFrom  int
+	loss      float64
+	until     time.Time // auto-clear time for faults
+	cost      int       // OSPF cost, part of the simulated running config
+	rangeLoss float64   // loss from distance when nodes move
+	bytesAB   uint64
+	bytesBA   uint64
 }
 
 // SimNodes lists the simulated routers in a registry, keyed by name.
@@ -76,7 +87,7 @@ func newMesh() *Simulator {
 	add("frr-den", 39.74, -104.99, "bgpd", "ospfd")
 	add("frr-sea", 47.61, -122.33, "bgpd", "ospfd")
 	link := func(a, b int, proto string, lat, mbps float64) {
-		sim.links = append(sim.links, &simLink{a: a, b: b, proto: proto, subnet: len(sim.links) + 1, baseLat: lat, bps: mbps * 1e6})
+		sim.links = append(sim.links, &simLink{a: a, b: b, proto: proto, subnet: len(sim.links) + 1, baseLat: lat, bps: mbps * 1e6, cost: 10})
 	}
 	link(0, 1, "ospf", 4, 40)
 	link(1, 3, "ospf", 6, 25)
@@ -137,17 +148,43 @@ func (sim *Simulator) step(now time.Time) model.Snapshot {
 		if !l.until.IsZero() && now.After(l.until) {
 			l.down, l.extraLat, l.loss, l.until = false, 0, 0, time.Time{}
 		}
+		if sim.route != nil {
+			sim.nodes[sim.mobile].pos = sim.route.At(now.Sub(sim.start).Hours())
+			km := geo.DistanceKm(sim.nodes[l.a].pos, sim.nodes[l.b].pos)
+			l.baseLat, l.rangeLoss = geo.FibreDelayMs(km), geo.LinkQuality(km, sim.rangeKm)
+		}
 		if !sim.linkDown(l, now) {
 			jit := 0.7 + 0.6*sim.rng.Float64()
 			l.bytesAB += uint64(l.bps * jit * (1 - l.loss/100) * dt / 8)
 			l.bytesBA += uint64(0.6 * l.bps * jit * dt / 8)
 		}
 	}
+	if sim.route != nil {
+		pos := map[string]model.Position{}
+		for _, n := range sim.nodes {
+			pos[n.name] = n.pos
+		}
+		sim.store.SetPositions(pos)
+	}
 	return sim.snapshot(sim.self, now)
 }
 
+// Move makes the named node travel a loop of waypoints at speed (km/h);
+// link delays then follow distance and links beyond rangeKm fail.
+func (sim *Simulator) Move(node string, waypoints []model.Position, speedKmh, rangeKm float64) error {
+	i := sim.index(node)
+	if i < 0 {
+		return fmt.Errorf("unknown simulated node %q", node)
+	}
+	sim.mu.Lock()
+	defer sim.mu.Unlock()
+	sim.route = &geo.Route{Waypoints: append([]model.Position{sim.nodes[i].pos}, waypoints...), SpeedKmh: speedKmh}
+	sim.mobile, sim.rangeKm, sim.start = i, rangeKm, time.Now()
+	return nil
+}
+
 func (sim *Simulator) linkDown(l *simLink, now time.Time) bool {
-	return l.down || now.Before(sim.nodes[l.a].failed) || now.Before(sim.nodes[l.b].failed)
+	return l.down || l.rangeLoss >= 100 || now.Before(sim.nodes[l.a].failed) || now.Before(sim.nodes[l.b].failed)
 }
 
 func (sim *Simulator) injectRandom(now time.Time) {
@@ -178,8 +215,8 @@ func (sim *Simulator) routingGraph(now time.Time) *graph.Digraph {
 			continue
 		}
 		id := fmt.Sprint(i)
-		g.AddEdge(graph.Edge{From: sim.nodes[l.a].name, To: sim.nodes[l.b].name, Weight: 10, ID: id})
-		g.AddEdge(graph.Edge{From: sim.nodes[l.b].name, To: sim.nodes[l.a].name, Weight: 10, ID: id})
+		g.AddEdge(graph.Edge{From: sim.nodes[l.a].name, To: sim.nodes[l.b].name, Weight: float64(l.cost), ID: id})
+		g.AddEdge(graph.Edge{From: sim.nodes[l.b].name, To: sim.nodes[l.a].name, Weight: float64(l.cost), ID: id})
 	}
 	return g
 }
@@ -227,7 +264,7 @@ func (sim *Simulator) snapshot(i int, now time.Time) model.Snapshot {
 			tx, rx = rx, tx
 		}
 		s.Interfaces = append(s.Interfaces, model.Interface{Name: ifname, Up: !l.down, MTU: 1500,
-			Addresses: []string{local + "/24"}, OSPFCost: map[bool]int{true: 10}[l.proto == "ospf"],
+			Addresses: []string{local + "/24"}, OSPFCost: map[bool]int{true: l.cost}[l.proto == "ospf"],
 			TxBytes: tx, RxBytes: rx, TxPackets: tx / 1200, RxPackets: rx / 1200})
 		if !l.down {
 			s.Routes = append(s.Routes, model.Route{Prefix: fmt.Sprintf("10.10.%d.0/24", l.subnet), Protocol: "connected",
@@ -290,6 +327,7 @@ func (sim *Simulator) snapshot(i int, now time.Time) model.Snapshot {
 		s.OSPFRouters, s.OSPFNetworks = sim.lsdb(i, now)
 		s.OSPFLSACount = len(s.OSPFRouters) + len(s.OSPFNetworks)
 	}
+	s.Config = sim.config(i)
 	return s
 }
 
@@ -314,6 +352,8 @@ func (sim *Simulator) probe(addr, kind string, hops []*simLink, from []int, aliv
 		} else {
 			revDeliver *= 1 - l.loss/100
 		}
+		fwdDeliver *= 1 - l.rangeLoss/100
+		revDeliver *= 1 - l.rangeLoss/100
 	}
 	arrived := 0
 	for range 5 {
@@ -443,6 +483,8 @@ func (sim *Simulator) HandleFault(w http.ResponseWriter, r *http.Request) {
 			l.extraLat, l.slowFrom = f.Value, sim.index(f.A)
 		case "loss":
 			l.loss, l.slowFrom = f.Value, sim.index(f.A)
+		case "cost":
+			l.cost = max(int(f.Value), 1) // an OSPF cost change shows up in the running config
 		case "clear":
 			l.down, l.extraLat, l.loss = false, 0, 0
 		default:
@@ -457,3 +499,80 @@ func (sim *Simulator) HandleFault(w http.ResponseWriter, r *http.Request) {
 }
 
 func round2(f float64) float64 { return math.Round(f*100) / 100 }
+
+// config renders a plausible FRR running config for node i, so config
+// history and diffs work in simulation (a "cost" fault edits it).
+func (sim *Simulator) config(i int) string {
+	n := sim.nodes[i]
+	var b strings.Builder
+	fmt.Fprintf(&b, "frr version 10.2.1\nfrr defaults traditional\nhostname %s\nservice integrated-vtysh-config\n!\n", n.name)
+	eth := 0
+	var bgp []string
+	for _, l := range sim.links {
+		_, peer, pi, ok := l.end(i)
+		if !ok {
+			continue
+		}
+		eth++
+		fmt.Fprintf(&b, "interface eth%d\n", eth)
+		if l.proto == "ospf" {
+			fmt.Fprintf(&b, " ip ospf area 0\n ip ospf cost %d\n", l.cost)
+		}
+		b.WriteString("exit\n!\n")
+		switch l.proto {
+		case "bgp":
+			bgp = append(bgp, fmt.Sprintf(" neighbor %s remote-as %d", peer, sim.nodes[pi].as))
+		case "static":
+			fmt.Fprintf(&b, "ip route %s/32 %s\n!\n", sim.nodes[pi].rid, peer)
+		}
+	}
+	if set(n.daemons)["ospfd"] {
+		fmt.Fprintf(&b, "router ospf\n ospf router-id %s\nexit\n!\n", n.rid)
+	}
+	if len(bgp) > 0 {
+		fmt.Fprintf(&b, "router bgp %d\n bgp router-id %s\n%s\nexit\n!\n", n.as, n.rid, strings.Join(bgp, "\n"))
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// Trace simulates a traceroute along the simulated routing (one path: the
+// simulator does not model ECMP), answering with each router's address on
+// the link the probe arrived over.
+func (sim *Simulator) Trace(_ context.Context, dst string, flows int) ([]model.TraceFlow, error) {
+	sim.mu.Lock()
+	defer sim.mu.Unlock()
+	now := time.Now()
+	j := -1
+	for k, n := range sim.nodes {
+		if n.rid == dst {
+			j = k
+		}
+	}
+	if j < 0 {
+		return nil, fmt.Errorf("no simulated router %s", dst)
+	}
+	p, ok := sim.routingGraph(now).ShortestPath(sim.nodes[sim.self].name, sim.nodes[j].name)
+	var out []model.TraceFlow
+	for f := 0; f < flows; f++ {
+		flow := model.TraceFlow{SrcPort: 40000 + f}
+		var rtt float64
+		from := sim.self
+		for k, e := range p.Edges {
+			if !ok {
+				break
+			}
+			l := sim.linkByID(e)
+			next := sim.index(p.Nodes[k+1])
+			rtt += l.oneWay(from) + l.oneWay(next)
+			_, addr, _, _ := l.end(from) // the next router's address on this link
+			if next == j {
+				addr = dst
+			}
+			flow.Hops = append(flow.Hops, model.TraceHop{TTL: k + 1, Address: addr, RTTMs: round2(rtt + sim.rng.Float64()*0.3)})
+			from = next
+		}
+		flow.Reached = ok && now.After(sim.nodes[j].failed)
+		out = append(out, flow)
+	}
+	return out, nil
+}

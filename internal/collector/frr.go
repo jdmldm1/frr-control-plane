@@ -501,3 +501,21 @@ func parseClock(s string) float64 {
 	}
 	return 0
 }
+
+// CleanConfig drops the volatile header vtysh prints before the configuration
+// ("Building configuration...", "Current configuration:", blank lines), so
+// identical configs compare equal.
+func CleanConfig(s string) string {
+	var out []string
+	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		t := strings.TrimSpace(l)
+		if len(out) == 0 && (t == "" || t == "!" || strings.HasPrefix(t, "Building configuration") || strings.HasPrefix(t, "Current configuration")) {
+			continue
+		}
+		out = append(out, strings.TrimRight(l, " \t"))
+	}
+	for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+		out = out[:len(out)-1]
+	}
+	return strings.Join(out, "\n")
+}

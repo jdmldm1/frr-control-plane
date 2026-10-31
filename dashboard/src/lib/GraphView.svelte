@@ -1,8 +1,8 @@
 <script>
   import { onMount } from 'svelte';
   import cytoscape from 'cytoscape';
-  import { app, select, pathEdges, linkVisible } from './state.svelte.js';
-  import { stateColor, widthFor, fmtMs, fmtBps, PATH_COLOR, SELF_COLOR, INFERRED_COLOR } from './util.js';
+  import { app, select, pathEdges, linkVisible, tracePairs } from './state.svelte.js';
+  import { stateColor, widthFor, fmtMs, fmtBps, flowSpeed, PATH_COLOR, SELF_COLOR, INFERRED_COLOR, TRACE_COLOR } from './util.js';
 
   let container;
   let cy;
@@ -56,8 +56,31 @@
       selector: 'edge.onpath',
       style: { 'underlay-color': PATH_COLOR, 'underlay-opacity': 0.55, 'underlay-padding': 5, 'z-index': 10 },
     },
+    {
+      selector: 'edge.traced',
+      style: { 'underlay-color': TRACE_COLOR, 'underlay-opacity': 0.6, 'underlay-padding': 7, 'z-index': 11 },
+    },
+    { selector: 'node.traced', style: { 'border-color': TRACE_COLOR, 'border-width': 5 } },
     { selector: '.dimmed', style: { opacity: 0.25 } },
   ];
+
+  // Traffic animation: links carrying traffic are drawn as marching dashes
+  // whose speed follows throughput (time-based, so it never jumps on updates).
+  let raf;
+  function animate(now) {
+    raf = requestAnimationFrame(animate);
+    if (!cy) return;
+    cy.batch(() => {
+      cy.edges().forEach((e) => {
+        const bps = e.data('bps');
+        if (bps > 0 && e.data('state') !== 'down' && !e.data('standby')) {
+          e.style({ 'line-style': 'dashed', 'line-dash-pattern': [9, 5], 'line-dash-offset': -((now / 1000) * flowSpeed(bps)) % 1400 });
+        } else if (e.style('line-dash-offset') !== '0') {
+          e.removeStyle('line-style line-dash-pattern line-dash-offset');
+        }
+      });
+    });
+  }
 
   onMount(() => {
     cy = cytoscape({ container, style, minZoom: 0.3, maxZoom: 3, wheelSensitivity: 0.3 });
@@ -65,7 +88,11 @@
     cy.on('tap', 'edge', (e) => select('link', e.target.id()));
     cy.on('tap', (e) => e.target === cy && select(null));
     update();
-    return () => cy.destroy();
+    raf = requestAnimationFrame(animate);
+    return () => {
+      cancelAnimationFrame(raf);
+      cy.destroy();
+    };
   });
 
   // Re-render whenever topology, selection or path changes.
@@ -74,6 +101,7 @@
     app.selected;
     app.path;
     app.showV6;
+    app.trace;
     update();
   });
 
@@ -106,6 +134,7 @@
           target: l.target,
           state: l.state,
           seen: l.seen,
+          bps: l.throughputBps,
           standby: !!l.note?.startsWith('standby'),
           color: (l.seen === 'route' || l.note?.startsWith('standby')) && l.state !== 'down' ? INFERRED_COLOR : stateColor[l.state],
           width: widthFor(l.throughputBps),
@@ -118,7 +147,15 @@
       cy.elements().forEach((el) => {
         if (!want.has(el.id())) el.remove();
       });
-      cy.elements().removeClass('selected onpath dimmed');
+      cy.elements().removeClass('selected onpath dimmed traced');
+      // Traced paths: one highlighted edge per hop (any protocol between the two nodes).
+      for (const pair of tracePairs()) {
+        const [a, b] = pair.split('>');
+        cy.getElementById(a).addClass('traced');
+        cy.getElementById(b).addClass('traced');
+        const e = cy.edges().filter((e) => e.data('source') === a && e.data('target') === b && e.data('state') !== 'down').first();
+        e.addClass('traced');
+      }
       if (sel) cy.getElementById(sel.id).addClass('selected');
       if (onPath.size) {
         cy.elements().addClass('dimmed');

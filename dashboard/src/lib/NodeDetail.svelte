@@ -1,5 +1,5 @@
 <script>
-  import { app, api, select } from './state.svelte.js';
+  import { app, api, select, configMarkers } from './state.svelte.js';
   import { stateColor, severityColor, seenLabel, fmtMs, fmtPct, fmtBytes, fmtDur, fmtTime, ago } from './util.js';
   import Sparkline from './Sparkline.svelte';
   import RangePicker from './RangePicker.svelte';
@@ -72,7 +72,7 @@
         <ul class="reasons">{#each node.reasons as r}<li>{r}</li>{/each}</ul>
       {/if}
       <RangePicker />
-      <Sparkline label="end-to-end RTT from this node" values={history.map((h) => h.latencyMs ?? null)} color="#38bdf8" format={fmtMs} />
+      <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="end-to-end RTT from this node" values={history.map((h) => h.latencyMs ?? null)} color="#38bdf8" format={fmtMs} />
       <p class="muted">Seen from this node only: its routes, probes and the OSPF database. This router's own dashboard has its full detail.</p>
     {:else}
     <div class="kv">
@@ -92,8 +92,8 @@
     {/if}
     <div class="chips">{#each node.daemons as d}<span class="chip">{d}</span>{/each}</div>
     <RangePicker />
-    <Sparkline label="health" values={history.map((h) => h.health)} color="#22c55e" />
-    <Sparkline label="route count" values={history.map((h) => h.routeCount)} color="#a78bfa" />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="health" values={history.map((h) => h.health)} color="#22c55e" />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="route count" values={history.map((h) => h.routeCount)} color="#a78bfa" />
     {/if}
   </section>
 

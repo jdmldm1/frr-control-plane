@@ -1,5 +1,5 @@
 <script>
-  import { app, api, select } from './state.svelte.js';
+  import { app, api, select, configMarkers } from './state.svelte.js';
   import { stateColor, severityColor, seenLabel, fmtMs, fmtPct, fmtBps, fmtDur, fmtTime, ago } from './util.js';
   import Sparkline from './Sparkline.svelte';
   import RangePicker from './RangePicker.svelte';
@@ -70,11 +70,11 @@
     </div>
     {#if link.seen === 'local'}
     <RangePicker />
-    <Sparkline label="one-way delay" values={history.map((h) => h.oneWayMs ?? null)} color="#38bdf8" format={fmtMs} />
-    <Sparkline label="round trip" values={history.map((h) => h.latencyMs ?? null)} color="#0ea5e9" format={fmtMs} />
-    <Sparkline label="jitter" values={history.map((h) => h.jitterMs ?? null)} color="#a78bfa" format={fmtMs} />
-    <Sparkline label="loss" values={history.map((h) => h.lossPct ?? null)} color="#f87171" format={fmtPct} />
-    <Sparkline label="throughput" values={history.map((h) => h.throughputBps)} color="#22c55e" format={fmtBps} />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="one-way delay" values={history.map((h) => h.oneWayMs ?? null)} color="#38bdf8" format={fmtMs} />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="round trip" values={history.map((h) => h.latencyMs ?? null)} color="#0ea5e9" format={fmtMs} />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="jitter" values={history.map((h) => h.jitterMs ?? null)} color="#a78bfa" format={fmtMs} />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="loss" values={history.map((h) => h.lossPct ?? null)} color="#f87171" format={fmtPct} />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="throughput" values={history.map((h) => h.throughputBps)} color="#22c55e" format={fmtBps} />
     {:else}
       <p class="muted">{link.seen === 'lsdb' ? 'Advertised in the OSPF database. Neither end is this node, so it is not measured from here.' : 'Inferred: this node routes to the target via the source, but cannot see how the source gets there.'}</p>
     {/if}
@@ -85,6 +85,7 @@
     <div class="row">
       <button onclick={() => fault('down')}>down</button>
       <button onclick={() => fault('latency', 100)}>+100 ms</button>
+      <button onclick={() => fault('cost', 100)} title="changes the OSPF cost in the simulated config">cost 100</button>
       <button onclick={() => fault('loss', 20)}>20% loss</button>
       <button onclick={() => fault('clear')}>clear</button>
     </div>

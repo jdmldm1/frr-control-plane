@@ -31,7 +31,9 @@ type Snapshot struct {
 	BFDPeers       []BFDPeer        `json:"bfdPeers,omitempty"`
 	OSPF6Neighbors []OSPF6Neighbor  `json:"ospf6Neighbors,omitempty"`
 	Probes         []Probe          `json:"probes,omitempty"`
-	Errors         []string         `json:"errors,omitempty"`
+	// Config is the running configuration ("show running-config").
+	Config string   `json:"config,omitempty"`
+	Errors []string `json:"errors,omitempty"`
 }
 
 // Interface is a network interface as reported by zebra (plus kernel counters).
@@ -194,4 +196,19 @@ func (n OSPF6Neighbor) Full() bool { return len(n.State) >= 4 && n.State[:4] == 
 type ProbeTarget struct {
 	Node    string `json:"node"`
 	Address string `json:"address"`
+}
+
+// TraceHop is one hop of a traceroute.
+type TraceHop struct {
+	TTL     int     `json:"ttl"`
+	Address string  `json:"address,omitempty"` // empty: no answer at this TTL
+	RTTMs   float64 `json:"rttMs,omitempty"`
+}
+
+// TraceFlow is one traceroute flow. Flows use different source ports, so
+// with ECMP they can take different paths.
+type TraceFlow struct {
+	SrcPort int        `json:"srcPort"`
+	Hops    []TraceHop `json:"hops"`
+	Reached bool       `json:"reached"`
 }

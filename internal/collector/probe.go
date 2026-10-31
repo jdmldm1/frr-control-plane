@@ -161,6 +161,10 @@ type Prober struct {
 	SourceIP6 string
 	// NoOneWay disables one-way delay (e.g. when clocks are known to be unsynced).
 	NoOneWay bool
+	// LinkSources maps a target to the source address to use for it: for a
+	// direct neighbor, the local address on that link, so the reply comes
+	// back over the same link instead of the routed path to the loopback.
+	LinkSources map[string]string
 }
 
 // ProbeAll probes every address concurrently. targets maps address -> kind.
@@ -193,7 +197,9 @@ func (p Prober) probe(ctx context.Context, addr string) model.Probe {
 	}
 	raddr := &net.UDPAddr{IP: ip, Port: p.Port}
 	src := p.SourceIP
-	if ip.To4() == nil {
+	if s, ok := p.LinkSources[addr]; ok {
+		src = s
+	} else if ip.To4() == nil {
 		src = p.SourceIP6
 	}
 	var laddr *net.UDPAddr

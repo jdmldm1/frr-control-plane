@@ -74,8 +74,18 @@ type Store struct {
 	kernelTimed bool              // route changes come from netlink, not snapshot diffs
 	nodeStatus  map[string]string // last status of remote nodes, for node-status events
 	histErr     time.Time
-	subs        map[chan []byte]struct{}
-	now         func() time.Time
+	livePos     map[string]model.Position // live positions (GPS feed), override the registry
+
+	configs         []ConfigVersion
+	incidents       []*Incident
+	nextIncident    int64
+	dirtyIncidents  map[int64]bool
+	frames          *ring[Topology] // in-memory replay when there is no database
+	tracer          Tracer
+	addrNames       map[string]string // interface or loopback address -> node name (last view)
+	statusCandidate map[string]string // remote node status waiting for confirmation
+	subs            map[chan []byte]struct{}
+	now             func() time.Time
 }
 
 func NewStore(cfg Config, self string, registry Registry) *Store {
@@ -87,7 +97,9 @@ func NewStore(cfg Config, self string, registry Registry) *Store {
 		links:    map[string]*linkState{},
 		nodeHist: map[string]*ring[NodeSample]{}, linkHist: map[string]*ring[LinkSample]{},
 		byCost: graph.New(), byLatency: graph.New(),
-		subs: map[chan []byte]struct{}{}, now: time.Now, nodeStatus: map[string]string{},
+		subs: map[chan []byte]struct{}{}, now: time.Now, nodeStatus: map[string]string{}, livePos: map[string]model.Position{},
+		dirtyIncidents: map[int64]bool{}, frames: newRing[Topology](cfg.HistorySize),
+		statusCandidate: map[string]string{},
 	}
 }
 
@@ -99,7 +111,18 @@ func (s *Store) UseHistory(h *HistoryDB) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.hist, s.events = h, evs
+	cfgs, err := h.loadConfigs()
+	if err != nil {
+		return err
+	}
+	incs, err := h.loadIncidents()
+	if err != nil {
+		return err
+	}
+	s.hist, s.events, s.configs, s.incidents = h, evs, cfgs, incs
+	if n := len(incs); n > 0 {
+		s.nextIncident = incs[n-1].ID
+	}
 	if len(evs) > 0 {
 		s.nextID = evs[len(evs)-1].ID
 	}
@@ -139,6 +162,11 @@ func (s *Store) Ingest(snap model.Snapshot) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
+	// Config first: a config change usually causes the route changes seen in
+	// the same poll, so it should open the incident they belong to.
+	if s.snap != nil {
+		s.trackConfig(snap.Config, now)
+	}
 	if s.snap == nil {
 		s.event(s.self, "node", "agent-start", "info", "first snapshot collected")
 	} else {
@@ -163,6 +191,9 @@ func (s *Store) Ingest(snap model.Snapshot) {
 				s.rxBps[i.Name] = float64(i.RxBytes-p.RxBytes) * 8 / dt
 			}
 		}
+	}
+	if s.snap == nil {
+		s.trackConfig(snap.Config, now) // baseline
 	}
 	s.snap = &snap
 	s.received = now
@@ -317,6 +348,7 @@ func (s *Store) event(subject, kind, typ, severity, details string) {
 		s.events = append([]Event(nil), s.events[over:]...)
 	}
 	s.pending = append(s.pending, e)
+	s.observeIncident(e)
 	s.alerter.Send(e)
 }
 
@@ -519,4 +551,25 @@ func (s *Store) routeChanged(t time.Time) {
 		}
 	}
 	c.route(t)
+}
+
+// SetPositions applies live positions (e.g. from GPS) keyed by node name.
+// They override the registry and show up on the next recompute.
+func (s *Store) SetPositions(p map[string]model.Position) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, v := range p {
+		s.livePos[k] = v
+	}
+}
+
+// Positions returns the current live positions.
+func (s *Store) Positions() map[string]model.Position {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]model.Position, len(s.livePos))
+	for k, v := range s.livePos {
+		out[k] = v
+	}
+	return out
 }

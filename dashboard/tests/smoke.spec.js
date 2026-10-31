@@ -39,3 +39,37 @@ test('per-node dashboard renders every view from live data', async ({ page }) =>
 
   expect(errors).toEqual([]);
 });
+
+test('incidents, config history, traceroute and replay', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+
+  // A config change in the simulator (OSPF cost) and a short link failure.
+  await request.post('/api/v1/sim/fault', { data: { a: 'frr-nyc', b: 'frr-chi', kind: 'cost', value: 50 } });
+  await request.post('/api/v1/sim/fault', { data: { a: 'frr-nyc', b: 'frr-dal', kind: 'down', for: '6s' } });
+
+  await page.goto('/#incidents');
+  await expect(page.locator('article', { hasText: 'Config change on frr-nyc' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('article', { hasText: 'interface' }).first()).toContainText('route change', { timeout: 15_000 });
+  await expect(page.locator('header .inc')).toContainText('open incident');
+
+  await page.click('nav button:has-text("config")');
+  await expect(page.locator('.l.del')).toContainText('ip ospf cost 10');
+  await expect(page.locator('.l.add')).toContainText('ip ospf cost 50');
+
+  // Traceroute (simulated in -simulate mode) toward a remote router.
+  await page.click('nav button:has-text("graph")');
+  await page.selectOption('aside select >> nth=1', 'frr-sea');
+  await page.click('aside button:has-text("trace actual path")');
+  await expect(page.locator('aside .trace')).toContainText('frr-sea', { timeout: 15_000 });
+
+  // Replay from the incident card: the replay bar appears, and back to live.
+  await page.click('nav button:has-text("incidents")');
+  await page.locator('article button:has-text("replay")').first().click();
+  await expect(page.locator('.bar input[type=range]')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('header .replaying')).toHaveText('REPLAY');
+  await page.click('button:has-text("back to live")');
+  await expect(page.locator('header .replaying')).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});

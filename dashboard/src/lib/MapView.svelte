@@ -2,8 +2,8 @@
   import { onMount } from 'svelte';
   import L from 'leaflet';
   import 'leaflet/dist/leaflet.css';
-  import { app, select, pathEdges, linkVisible } from './state.svelte.js';
-  import { stateColor, widthFor, fmtMs, fmtPct, fmtBps, PATH_COLOR, SELF_COLOR, INFERRED_COLOR, seenLabel } from './util.js';
+  import { app, select, pathEdges, linkVisible, tracePairs } from './state.svelte.js';
+  import { stateColor, widthFor, fmtMs, fmtPct, fmtBps, flowSpeed, PATH_COLOR, SELF_COLOR, INFERRED_COLOR, TRACE_COLOR, seenLabel } from './util.js';
 
   let container;
   let map;
@@ -11,6 +11,8 @@
   let nodeLayer, linkLayer;
   let fitted = false;
   let showTiles = $state(true);
+  // Recent positions of moving nodes, drawn as a fading trail.
+  const trails = new Map();
 
   onMount(() => {
     map = L.map(container, { zoomControl: true, worldCopyJump: true }).setView([39.5, -98.35], 4);
@@ -37,6 +39,7 @@
     app.selected;
     app.path;
     app.showV6;
+    app.trace;
     draw();
   });
 
@@ -64,7 +67,18 @@
     const onPath = pathEdges();
     const pathNodes = new Set(app.path?.found ? app.path.path.nodes : []);
     const sel = app.selected;
+    const traced = tracePairs();
+    const tracedDone = new Set();
     linkLayer.clearLayers();
+
+    for (const n of nodes) {
+      if (!pos[n.id]) continue;
+      const t = trails.get(n.id) ?? [];
+      const last = t[t.length - 1];
+      if (!last || last[0] !== pos[n.id][0] || last[1] !== pos[n.id][1]) t.push(pos[n.id]);
+      trails.set(n.id, t.slice(-120));
+      if (t.length > 1) L.polyline(t, { color: '#f8fafc', weight: 2, opacity: 0.35, dashArray: '1 5', interactive: false }).addTo(linkLayer);
+    }
     nodeLayer.clearLayers();
 
     for (const l of links.filter(linkVisible)) {
@@ -87,6 +101,19 @@
         dashArray: l.state === 'down' || standby ? '6 6' : l.seen === 'route' ? '2 6' : null,
       }).addTo(linkLayer);
       if (sel?.id === l.id) line.setStyle({ weight: weight + 3 });
+      const pairKey = `${l.source}>${l.target}`;
+      if (traced.has(pairKey) && !tracedDone.has(pairKey) && l.state !== 'down') {
+        tracedDone.add(pairKey);
+        L.polyline([p1, p2], { color: TRACE_COLOR, weight: weight + 7, opacity: 0.55, interactive: false }).addTo(linkLayer);
+      }
+      // Traffic: dashes flowing in the link's direction, faster with more
+      // throughput. A negative delay keeps the phase continuous across redraws.
+      if (l.throughputBps > 0 && l.state !== 'down' && !standby) {
+        const period = 24 / flowSpeed(l.throughputBps);
+        const flow = L.polyline([p1, p2], { color: '#f8fafc', weight: Math.max(1.5, weight / 2.5), opacity: dim ? 0.15 : 0.75, dashArray: '2 22', interactive: false, className: 'flow' }).addTo(linkLayer);
+        const el = flow.getElement?.();
+        if (el) el.style.animation = `flow ${period}s linear -${(performance.now() / 1000) % period}s infinite`;
+      }
       line.bindTooltip(
         `<b>${l.source} → ${l.target}</b><br>${l.protocol} · ${l.state} · ${seenLabel[l.seen]}${l.reason ? ` (${l.reason})` : ''}<br>` +
           `rtt ${fmtMs(l.latencyMs)} · one-way ${fmtMs(l.oneWayMs)} · loss ${fmtPct(l.lossPct)}<br>cost ${l.cost} · ${fmtBps(l.throughputBps)}`,
@@ -175,6 +202,17 @@
     background: #1e293bee;
     padding: 12px;
     border-radius: 8px;
+  }
+  :global(path.flow) {
+    pointer-events: none;
+  }
+  @keyframes -global-flow {
+    from {
+      stroke-dashoffset: 24;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
   }
   :global(.arrow-icon div) {
     font-size: 12px;

@@ -16,6 +16,7 @@ A test lab plus a per-node monitoring app for FreeRangeRouting. Every node runs 
 
 | Part | Path | Stack |
 | --- | --- | --- |
+| Mover | `cmd/mover`: moves nodes, sets link delay/loss from distance | Go |
 | Agent | `cmd/agent`: collector (`internal/collector`), local view (`internal/agent`), Dijkstra (`internal/graph`) | Go, plus pure-Go SQLite (`modernc.org/sqlite`) |
 | Dashboard | `dashboard/`, served by the agent | Svelte 5, Vite, Cytoscape.js, Leaflet (both lazy-loaded) |
 | Lab | `deploy/`, `scripts/` | kind (4 nodes), FRR 10.2, iperf3, tc/netem |
@@ -78,6 +79,24 @@ scripts/down.sh
 
 Alerts go to any Slack-compatible webhook: `kubectl -n frr-metrics create configmap frr-alerts --from-literal=webhook=https://hooks.slack.com/...`, then restart the DaemonSet.
 
+## Telling the story of an outage
+
+| Feature | What you get | Where |
+| --- | --- | --- |
+| **Incidents** | Events grouped into one card per problem. Each card has the trigger (carrier down, BFD, adjacency, config change), the route changes it caused, convergence time and recovery. Both directions of a link are folded together. A card is *active* while events arrive, *ongoing* while things are still broken, and *resolved* when its links and nodes are healthy again. Stored in SQLite. | **Incidents** tab, header badge |
+| **Replay** | Scrub or play back (1–60×) the graph and map as this node saw them, with the event log as it was at that moment. Incident markers sit on the timeline, and every incident card has a ▶ replay button. Frames are gzipped topology snapshots, one per poll, kept for 6 h (`-replay-retention`). | **⏮ replay** in the header |
+| **Animated traffic** | Links carrying traffic show dashes flowing in their direction, faster with more throughput, on both the graph and the map. | Graph, Map |
+| **Real traceroute** | **⌁ trace actual path** in the path picker. It sends UDP probes with rising TTL, gets ICMP time-exceeded from each router and the echo reply from the destination. Each of 4 flows uses its own source port, so ECMP splits show up as different paths. The result is checked against the routing table's next hops and drawn in magenta. Linux only, IPv4. Hops that don't answer (ICMP rate limits) mark a flow as incomplete. | Path picker |
+| **Config history** | `show running-config` is read every poll. Each change is stored as a version (100 kept), shown as a diff, logged as a config-change event that starts its own incident, and marked as an orange line on every history chart. | **Config** tab, charts |
+| **Moving nodes, real distances** | `go run ./cmd/mover` sets every lab link's delay to the fibre delay for the distance between its nodes (5 µs/km). It flies D around the western US and pushes all positions to every agent (`POST /api/v1/positions`, like a GPS feed). Beyond 80% of the radio range (default 3,000 km) loss ramps up, and past the range the link drops, so BFD and OSPF react live. `-speed`, `-range-km`, `-once` (static distances only), `-clear` (remove the impairments). | Map (with trails), everything |
+
+In the simulator: `go run ./cmd/agent -simulate -sim-move` flies frr-den around. The link panel's **cost 100** button changes an OSPF cost in the simulated config, and traceroute is simulated.
+
+```bash
+GOOS=windows go run ./cmd/mover -speed 60000   # a loop every ~5 min; Ctrl-C (or -clear) removes netem
+scripts/vtysh.sh a                             # then: conf t / interface eth2 / ip ospf cost 50  -> watch Config + Incidents
+```
+
 ## How it works
 
 **Collector** (inside the agent). Every 2s it runs `show daemons`, then only the collectors for the daemons it finds. Slow-changing data is refreshed every 5th poll, or straight away when an adjacency or interface changes.
@@ -114,7 +133,12 @@ All thresholds are flags, for example `-degraded-latency-ms`, `-degraded-loss-pc
 | `GET /api/v1/links/history?id=&range=24h` | link history, bucketed to about 300 points |
 | `GET /api/v1/path?src=&dst=&metric=cost\|latency` | shortest path in this node's view (standby statics excluded) |
 | `GET /api/v1/reachability` | this node to every known router: routes (ECMP), IPv4 and IPv6 probes, path |
-| `GET /api/v1/events?limit=&subject=` | event log (persisted) |
+| `GET /api/v1/events?limit=&subject=&until=` | event log (persisted); `until` (unix ms) = the log as it was then |
+| `GET /api/v1/incidents?limit=` | incidents, newest first |
+| `GET /api/v1/replay/frames?from=&to=` · `/replay/at?t=` | frame times · the topology at a moment |
+| `GET /api/v1/trace?dst=&flows=` | traceroute vs. prediction and routing table |
+| `GET /api/v1/config/versions` · `/config/versions/{id}` · `/config/diff?from=&to=` | config history |
+| `POST /api/v1/positions` | live positions `{node: {lat,lng}}` (GPS feed / mover) |
 
 ## Tests
 

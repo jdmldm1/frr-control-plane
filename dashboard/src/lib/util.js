@@ -68,3 +68,10 @@ export function widthFor(bps) {
 export function linkLabel(l) {
   return `${l.source} → ${l.target} (${l.protocol})`;
 }
+
+export const TRACE_COLOR = '#d946ef';
+
+// Animation speed (px/s) of the traffic dashes for a throughput.
+export function flowSpeed(bps) {
+  return 12 + 22 * Math.log10(1 + bps / 1e5);
+}

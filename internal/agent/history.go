@@ -1,7 +1,10 @@
 package agent
 
 import (
+	"bytes"
+	"compress/gzip"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -13,7 +16,9 @@ import (
 type HistoryDB struct {
 	db        *sql.DB
 	retention time.Duration
-	lastPrune time.Time
+	// ReplayRetention bounds the (larger) topology frames kept for replay.
+	ReplayRetention time.Duration
+	lastPrune       time.Time
 }
 
 const schema = `
@@ -37,11 +42,11 @@ func OpenHistory(path string, retention time.Duration) (*HistoryDB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + schemaV2); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("history schema: %w", err)
 	}
-	return &HistoryDB{db: db, retention: retention}, nil
+	return &HistoryDB{db: db, retention: retention, ReplayRetention: 6 * time.Hour}, nil
 }
 
 func (h *HistoryDB) Close() error { return h.db.Close() }
@@ -50,7 +55,7 @@ var stateNum = map[string]int{StateUp: 0, StateDegraded: 1, StateDown: 2}
 var numState = []string{StateUp, StateDegraded, StateDown}
 
 // write stores one recompute's samples and new events in a single transaction.
-func (h *HistoryDB) write(now time.Time, nodes []NodeSampleRow, links []LinkSampleRow, events []Event) error {
+func (h *HistoryDB) write(now time.Time, nodes []NodeSampleRow, links []LinkSampleRow, events []Event, incidents []*Incident, topo *Topology) error {
 	tx, err := h.db.Begin()
 	if err != nil {
 		return err
@@ -74,6 +79,19 @@ func (h *HistoryDB) write(now time.Time, nodes []NodeSampleRow, links []LinkSamp
 			return err
 		}
 	}
+	for _, inc := range incidents {
+		data, _ := json.Marshal(inc)
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO incidents VALUES (?,?,?)`, inc.ID, inc.Start.UnixMilli(), string(data)); err != nil {
+			return err
+		}
+	}
+	if topo != nil {
+		if b, err := frame(*topo); err == nil {
+			if _, err := tx.Exec(`INSERT OR REPLACE INTO topo_frames VALUES (?,?)`, now.UnixMilli(), b); err != nil {
+				return err
+			}
+		}
+	}
 	if now.Sub(h.lastPrune) > 5*time.Minute {
 		h.lastPrune = now
 		cut := now.Add(-h.retention).UnixMilli()
@@ -81,6 +99,12 @@ func (h *HistoryDB) write(now time.Time, nodes []NodeSampleRow, links []LinkSamp
 			if _, err := tx.Exec(q, cut); err != nil {
 				return err
 			}
+		}
+		if _, err := tx.Exec(`DELETE FROM topo_frames WHERE t < ?`, now.Add(-h.ReplayRetention).UnixMilli()); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM config_versions WHERE id NOT IN (SELECT id FROM config_versions ORDER BY id DESC LIMIT ?)`, maxConfigVersions); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()
@@ -165,6 +189,140 @@ func (h *HistoryDB) RecentEvents(limit int) ([]Event, error) {
 			return nil, err
 		}
 		e.Time = time.UnixMilli(t).UTC()
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+const schemaV2 = `
+CREATE TABLE IF NOT EXISTS config_versions (
+	id INTEGER PRIMARY KEY, t INTEGER NOT NULL, hash TEXT NOT NULL,
+	added INTEGER NOT NULL, removed INTEGER NOT NULL, text TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY, start INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS topo_frames (t INTEGER PRIMARY KEY, data BLOB NOT NULL);
+`
+
+func (h *HistoryDB) saveConfig(v ConfigVersion) error {
+	_, err := h.db.Exec(`INSERT OR REPLACE INTO config_versions VALUES (?,?,?,?,?,?)`,
+		v.ID, v.Time.UnixMilli(), v.Hash, v.Added, v.Removed, v.Text)
+	return err
+}
+
+func (h *HistoryDB) loadConfigs() ([]ConfigVersion, error) {
+	rows, err := h.db.Query(`SELECT id, t, hash, added, removed, text FROM
+		(SELECT * FROM config_versions ORDER BY id DESC LIMIT ?) ORDER BY id`, maxConfigVersions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ConfigVersion
+	for rows.Next() {
+		var v ConfigVersion
+		var t int64
+		if err := rows.Scan(&v.ID, &t, &v.Hash, &v.Added, &v.Removed, &v.Text); err != nil {
+			return nil, err
+		}
+		v.Time = time.UnixMilli(t).UTC()
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (h *HistoryDB) loadIncidents() ([]*Incident, error) {
+	rows, err := h.db.Query(`SELECT data FROM (SELECT * FROM incidents ORDER BY id DESC LIMIT ?) ORDER BY id`, maxIncidents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Incident
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var inc Incident
+		if json.Unmarshal([]byte(data), &inc) == nil {
+			out = append(out, &inc)
+		}
+	}
+	return out, rows.Err()
+}
+
+// frame compresses a topology for replay.
+func frame(t Topology) ([]byte, error) {
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if err := json.NewEncoder(zw).Encode(t); err != nil {
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func unframe(b []byte) (Topology, error) {
+	var t Topology
+	zr, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return t, err
+	}
+	defer zr.Close()
+	err = json.NewDecoder(zr).Decode(&t)
+	return t, err
+}
+
+// FrameTimes lists replay frame times (unix ms) between from and to.
+func (h *HistoryDB) FrameTimes(from, to time.Time) ([]int64, error) {
+	rows, err := h.db.Query(`SELECT t FROM topo_frames WHERE t BETWEEN ? AND ? ORDER BY t`, from.UnixMilli(), to.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []int64{}
+	for rows.Next() {
+		var t int64
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// FrameAt returns the topology as it was at t (the last frame at or before t).
+func (h *HistoryDB) FrameAt(t time.Time) (Topology, bool, error) {
+	var b []byte
+	err := h.db.QueryRow(`SELECT data FROM topo_frames WHERE t <= ? ORDER BY t DESC LIMIT 1`, t.UnixMilli()).Scan(&b)
+	if err == sql.ErrNoRows {
+		err = h.db.QueryRow(`SELECT data FROM topo_frames ORDER BY t LIMIT 1`).Scan(&b)
+	}
+	if err == sql.ErrNoRows {
+		return Topology{}, false, nil
+	}
+	if err != nil {
+		return Topology{}, false, err
+	}
+	topo, err := unframe(b)
+	return topo, err == nil, err
+}
+
+// EventsUntil returns up to limit events at or before t, newest first.
+func (h *HistoryDB) EventsUntil(t time.Time, limit int) ([]Event, error) {
+	rows, err := h.db.Query(`SELECT id, t, subject, kind, type, severity, details FROM events
+		WHERE t <= ? ORDER BY id DESC LIMIT ?`, t.UnixMilli(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Event{}
+	for rows.Next() {
+		var e Event
+		var ms int64
+		if err := rows.Scan(&e.ID, &ms, &e.Subject, &e.Kind, &e.Type, &e.Severity, &e.Details); err != nil {
+			return nil, err
+		}
+		e.Time = time.UnixMilli(ms).UTC()
 		out = append(out, e)
 	}
 	return out, rows.Err()

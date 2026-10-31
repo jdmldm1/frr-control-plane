@@ -1,5 +1,5 @@
 <script>
-  import { app, refreshPath, select } from './state.svelte.js';
+  import { app, refreshPath, select, runTrace } from './state.svelte.js';
   import { fmtMs } from './util.js';
 
   let nodes = $derived(app.topo ? app.topo.nodes.map((n) => n.id) : []);
@@ -49,6 +49,43 @@
       <div class="bad">No path: {app.pathQuery.dst} is unreachable from {app.pathQuery.src}.</div>
     {/if}
   {/if}
+  {#if app.pathQuery.dst && app.pathQuery.src === app.topo?.self && !app.replay}
+    <div class="row trace-row">
+      <button class="trace-btn" disabled={app.traceBusy} onclick={() => runTrace(app.pathQuery.dst)}>
+        {app.traceBusy ? 'tracing…' : '⌁ trace actual path'}
+      </button>
+      {#if app.trace}<button onclick={() => (app.trace = null)}>hide</button>{/if}
+    </div>
+  {/if}
+  {#if app.trace}
+    <div class="trace">
+      {#if app.trace.error}
+        <div class="bad">{app.trace.error}</div>
+      {:else}
+        <div class={app.trace.matches ? 'ok' : 'bad'}>
+          {app.trace.matches ? '✓ traffic follows the routing table' : '✕ traffic does not leave via the route'}
+          {#if app.trace.routeVias.length > 1}({app.trace.routeVias.length} ECMP next hops){/if}
+        </div>
+        {#if app.trace.paths?.length > 1}<div class="muted">{app.trace.paths.length} different paths across {app.trace.flows.length} flows (ECMP)</div>{/if}
+        {#each app.trace.flows as f}
+          <div class="flow">
+            <small class="muted">flow :{f.srcPort}{f.reached ? '' : ' · did not reach'}{f.incomplete ? ' · a hop did not answer (ICMP rate limit), not compared' : ''}</small>
+            {#each f.hops as h}
+              <div class="hop-row">
+                <span class="ttl">{h.ttl}</span>
+                <span>{h.node || h.address || '*'}</span>
+                <small class="muted">{h.node ? h.address : ''}</small>
+                <span class="rtt">{h.address ? fmtMs(h.rttMs) : 'no answer'}</span>
+              </div>
+            {/each}
+          </div>
+        {/each}
+        {#if app.trace.predicted.length && app.trace.paths?.[0]?.join('>') !== app.trace.predicted.join('>')}
+          <div class="muted">predicted in this view: {app.trace.predicted.join(' → ')}</div>
+        {/if}
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -78,6 +115,33 @@
     color: #94a3b8;
     font-size: 11px;
     padding: 0 2px;
+  }
+  .trace {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .trace .ok {
+    color: #4ade80;
+  }
+  .trace-btn {
+    border-color: #d946ef;
+    color: #f0abfc;
+  }
+  .flow {
+    margin-top: 4px;
+    padding-left: 6px;
+    border-left: 2px solid #d946ef;
+  }
+  .hop-row {
+    display: flex;
+    gap: 8px;
+  }
+  .ttl {
+    width: 14px;
+    color: #64748b;
+  }
+  .rtt {
+    margin-left: auto;
   }
   .bad {
     color: #f87171;

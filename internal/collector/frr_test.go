@@ -97,6 +97,7 @@ func TestCollectOnlyRunsDetectedDaemons(t *testing.T) {
 		"show interface json":  ifaceJSON,
 		"show ip route json":   routeJSON,
 		"show ipv6 route json": `{}`,
+		"show running-config":  "Building configuration...\n\nCurrent configuration:\n!\nfrr version 10.2.1\nhostname a\n!\n",
 		// bgp commands deliberately absent: they must not be called.
 		"show ip ospf neighbor json":         ospfNbrJSON,
 		"show ip ospf interface json":        `{"interfaces":{"eth1":{"cost":10}}}`,
@@ -109,6 +110,9 @@ func TestCollectOnlyRunsDetectedDaemons(t *testing.T) {
 	s := c.Collect(context.Background(), nil)
 	if len(s.Errors) != 0 {
 		t.Fatalf("errors: %v", s.Errors)
+	}
+	if s.Config != "frr version 10.2.1\nhostname a\n!" {
+		t.Fatalf("config = %q", s.Config)
 	}
 	if s.RouterID != "10.255.0.1" || len(s.Daemons) != 4 || len(s.OSPFNeighbors) != 1 || s.Interfaces[0].OSPFCost != 10 {
 		t.Fatalf("snapshot = %+v", s)

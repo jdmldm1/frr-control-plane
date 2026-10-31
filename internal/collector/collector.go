@@ -90,6 +90,12 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 		c.fillSysfsCounters(s.Interfaces)
 	}
 
+	// The running config is read every poll (it is cheap) so a change lands
+	// in the same poll as the route changes it causes.
+	if out := run("show running-config"); out != nil {
+		s.Config = CleanConfig(string(out))
+	}
+
 	// Fast protocol collectors, only for daemons that are running.
 	if has["ospfd"] {
 		if out := run("show ip ospf neighbor json"); out != nil {
@@ -152,8 +158,12 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 
 	// Active measurements.
 	targets := map[string]string{}
+	linkSrc := map[string]string{}
 	for _, a := range linkNeighborAddresses(s) {
 		targets[a] = "link"
+		if local := localAddrFor(s.Interfaces, a); local != "" {
+			linkSrc[a] = local
+		}
 	}
 	for _, t := range remote {
 		if t.Node != c.Node && t.Address != "" {
@@ -169,6 +179,7 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 	if p.SourceIP6 == "" {
 		p.SourceIP6 = loopbackAddress(s.Interfaces, true)
 	}
+	p.LinkSources = linkSrc
 	s.Probes = p.ProbeAll(ctx, targets)
 	return s
 }
@@ -324,4 +335,20 @@ func (c *Collector) fillSysfsCounters(ifs []model.Interface) {
 		f.RxPackets, f.TxPackets = read(f.Name, "rx_packets"), read(f.Name, "tx_packets")
 		f.RxErrors, f.TxErrors = read(f.Name, "rx_errors"), read(f.Name, "tx_errors")
 	}
+}
+
+// localAddrFor returns this node's address on the subnet containing peer.
+func localAddrFor(ifs []model.Interface, peer string) string {
+	ip, err := netip.ParseAddr(peer)
+	if err != nil {
+		return ""
+	}
+	for _, i := range ifs {
+		for _, a := range i.Addresses {
+			if p, err := netip.ParsePrefix(a); err == nil && p.Bits() < p.Addr().BitLen() && p.Contains(ip) {
+				return p.Addr().String()
+			}
+		}
+	}
+	return ""
 }
