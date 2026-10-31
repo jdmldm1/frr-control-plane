@@ -1,0 +1,68 @@
+{
+  "routerId":"10.255.0.2",
+  "routerLinkStates":{
+    "areas":{
+      "0.0.0.0":[
+        {
+          "lsaAge":1490,
+          "options":"*|-|-|-|-|-|E|-",
+          "lsaFlags":6,
+          "flags":0,
+          "lsaType":"router-LSA",
+          "linkStateId":"10.255.0.1",
+          "advertisingRouter":"10.255.0.1",
+          "lsaSeqNumber":"80000004",
+          "checksum":"6a68",
+          "length":48,
+          "numOfLinks":2,
+          "routerLinks":{
+            "link0":{
+              "linkType":"a Transit Network",
+              "designatedRouterAddress":"10.10.12.2",
+              "routerInterfaceAddress":"10.10.12.1",
+              "numOfTosMetrics":0,
+              "tos0Metric":10
+            },
+            "link1":{
+              "linkType":"Stub Network",
+              "networkAddress":"10.255.0.1",
+              "networkMask":"255.255.255.255",
+              "numOfTosMetrics":0,
+              "tos0Metric":0
+            }
+          }
+        },
+        {
+          "lsaAge":1490,
+          "options":"*|-|-|-|-|-|E|-",
+          "lsaFlags":3,
+          "flags":2,
+          "asbr":true,
+          "lsaType":"router-LSA",
+          "linkStateId":"10.255.0.2",
+          "advertisingRouter":"10.255.0.2",
+          "lsaSeqNumber":"80000006",
+          "checksum":"804a",
+          "length":48,
+          "numOfLinks":2,
+          "routerLinks":{
+            "link0":{
+              "linkType":"a Transit Network",
+              "designatedRouterAddress":"10.10.12.2",
+              "routerInterfaceAddress":"10.10.12.2",
+              "numOfTosMetrics":0,
+              "tos0Metric":10
+            },
+            "link1":{
+              "linkType":"Stub Network",
+              "networkAddress":"10.255.0.2",
+              "networkMask":"255.255.255.255",
+              "numOfTosMetrics":0,
+              "tos0Metric":0
+            }
+          }
+        }
+      ]
+    }
+  }
+}

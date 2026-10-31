@@ -1,0 +1,29 @@
+{
+  "routerId":"10.255.0.2",
+  "networkLinkStates":{
+    "areas":{
+      "0.0.0.0":[
+        {
+          "lsaAge":1490,
+          "options":"*|-|-|-|-|-|E|-",
+          "lsaFlags":3,
+          "lsaType":"network-LSA",
+          "linkStateId":"10.10.12.2",
+          "advertisingRouter":"10.255.0.2",
+          "lsaSeqNumber":"80000001",
+          "checksum":"62b2",
+          "length":32,
+          "networkMask":24,
+          "attchedRouters":{
+            "10.255.0.1":{
+              "attachedRouterId":"10.255.0.1"
+            },
+            "10.255.0.2":{
+              "attachedRouterId":"10.255.0.2"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

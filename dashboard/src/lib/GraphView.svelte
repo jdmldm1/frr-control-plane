@@ -1,0 +1,159 @@
+<script>
+  import { onMount } from 'svelte';
+  import cytoscape from 'cytoscape';
+  import { app, select, pathEdges, linkVisible } from './state.svelte.js';
+  import { stateColor, widthFor, fmtMs, fmtBps, PATH_COLOR, SELF_COLOR, INFERRED_COLOR } from './util.js';
+
+  let container;
+  let cy;
+  let layoutKey = '';
+
+  const style = [
+    {
+      selector: 'node',
+      style: {
+        'background-color': 'data(color)',
+        label: 'data(label)',
+        color: '#e5e7eb',
+        'font-size': 12,
+        'text-valign': 'bottom',
+        'text-wrap': 'wrap',
+        'text-margin-y': 6,
+        width: 34,
+        height: 34,
+        'border-width': 2,
+        'border-color': '#0f172a',
+      },
+    },
+    { selector: 'node[?self]', style: { width: 46, height: 46, 'border-color': SELF_COLOR, 'border-width': 4, 'font-weight': 'bold' } },
+    { selector: 'node.selected', style: { 'border-color': '#f8fafc', 'border-width': 4 } },
+    { selector: 'node.onpath', style: { 'border-color': PATH_COLOR, 'border-width': 5 } },
+    {
+      selector: 'edge',
+      style: {
+        'curve-style': 'bezier',
+        'control-point-step-size': 28,
+        width: 'data(width)',
+        'line-color': 'data(color)',
+        'target-arrow-color': 'data(color)',
+        'target-arrow-shape': 'triangle',
+        'arrow-scale': 1.1,
+        label: 'data(label)',
+        'font-size': 9,
+        color: '#94a3b8',
+        'text-rotation': 'autorotate',
+        'text-background-color': '#0f172a',
+        'text-background-opacity': 0.8,
+        'text-background-padding': 2,
+      },
+    },
+    { selector: 'edge[seen = "lsdb"]', style: { opacity: 0.65 } },
+    { selector: 'edge[seen = "route"]', style: { 'line-style': 'dotted', opacity: 0.8 } },
+    { selector: 'edge[?standby]', style: { 'line-style': 'dashed', opacity: 0.6 } },
+    { selector: 'edge[state = "down"]', style: { 'line-style': 'dashed' } },
+    { selector: 'edge.selected', style: { 'underlay-color': '#f8fafc', 'underlay-opacity': 0.25, 'underlay-padding': 4 } },
+    {
+      selector: 'edge.onpath',
+      style: { 'underlay-color': PATH_COLOR, 'underlay-opacity': 0.55, 'underlay-padding': 5, 'z-index': 10 },
+    },
+    { selector: '.dimmed', style: { opacity: 0.25 } },
+  ];
+
+  onMount(() => {
+    cy = cytoscape({ container, style, minZoom: 0.3, maxZoom: 3, wheelSensitivity: 0.3 });
+    cy.on('tap', 'node', (e) => select('node', e.target.id()));
+    cy.on('tap', 'edge', (e) => select('link', e.target.id()));
+    cy.on('tap', (e) => e.target === cy && select(null));
+    update();
+    return () => cy.destroy();
+  });
+
+  // Re-render whenever topology, selection or path changes.
+  $effect(() => {
+    app.topo;
+    app.selected;
+    app.path;
+    app.showV6;
+    update();
+  });
+
+  function update() {
+    if (!cy || !app.topo) return;
+    const { nodes, links } = app.topo;
+    const onPath = pathEdges();
+    const pathNodes = new Set(app.path?.found ? app.path.path.nodes : []);
+    const sel = app.selected;
+    const want = new Set();
+
+    cy.batch(() => {
+      for (const n of nodes) {
+        want.add(n.id);
+        const label = n.self
+          ? `${n.id} (this node)\n${n.health}`
+          : n.probeLatencyMs != null
+            ? `${n.id}\n${fmtMs(n.probeLatencyMs)}`
+            : n.id;
+        const data = { id: n.id, self: n.self, label, color: stateColor[n.status] ?? '#6b7280' };
+        const el = cy.getElementById(n.id);
+        if (el.empty()) cy.add({ group: 'nodes', data });
+        else el.data(data);
+      }
+      for (const l of links.filter(linkVisible)) {
+        want.add(l.id);
+        const data = {
+          id: l.id,
+          source: l.source,
+          target: l.target,
+          state: l.state,
+          seen: l.seen,
+          standby: !!l.note?.startsWith('standby'),
+          color: (l.seen === 'route' || l.note?.startsWith('standby')) && l.state !== 'down' ? INFERRED_COLOR : stateColor[l.state],
+          width: widthFor(l.throughputBps),
+          label: `${l.protocol} ${l.oneWayMs != null ? fmtMs(l.oneWayMs) : l.latencyMs != null ? fmtMs(l.latencyMs) : ''} ${l.throughputBps ? fmtBps(l.throughputBps) : ''}`.trim(),
+        };
+        const el = cy.getElementById(l.id);
+        if (el.empty()) cy.add({ group: 'edges', data });
+        else el.data(data);
+      }
+      cy.elements().forEach((el) => {
+        if (!want.has(el.id())) el.remove();
+      });
+      cy.elements().removeClass('selected onpath dimmed');
+      if (sel) cy.getElementById(sel.id).addClass('selected');
+      if (onPath.size) {
+        cy.elements().addClass('dimmed');
+        for (const id of onPath) cy.getElementById(id).removeClass('dimmed').addClass('onpath');
+        for (const id of pathNodes) cy.getElementById(id).removeClass('dimmed').addClass('onpath');
+      }
+    });
+
+    // Re-run layout only when the node set changes.
+    const key = nodes.map((n) => n.id).join(',');
+    if (key !== layoutKey) {
+      layoutKey = key;
+      const geo = nodes.length > 0 && nodes.every((n) => n.position);
+      if (geo) {
+        // Use geographic positions so the graph and map views line up.
+        const pos = Object.fromEntries(nodes.map((n) => [n.id, { x: n.position.lng * 12, y: -n.position.lat * 18 }]));
+        cy.layout({ name: 'preset', positions: (n) => pos[n.id()], fit: true, padding: 60 }).run();
+      } else {
+        cy.layout({ name: 'cose', animate: false, padding: 60, idealEdgeLength: () => 160 }).run();
+      }
+      // Small meshes would otherwise be blown up to fill the whole view.
+      if (cy.zoom() > 1.2) {
+        cy.zoom(1.2);
+        cy.center();
+      }
+    }
+  }
+</script>
+
+<div class="graph" bind:this={container}></div>
+
+<style>
+  .graph {
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 50% 40%, #1e293b, #0f172a 70%);
+  }
+</style>
