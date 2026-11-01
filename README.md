@@ -1,95 +1,75 @@
 # FRR Control Plane
 
-Control plane dashboard for [FRRouting](https://frrouting.org). Go based agent runs next to FRR, reads only that node's FRR through and serves a svelte dashboard for that node. 
+Control plane dashboard for [FRRouting](https://frrouting.org). Go based agent runs next to FRR, reads only that node's FRR through and serves a svelte dashboard for that node.
+
+The dashboard is served at `http://<host>:8080`.
 
 Test lab: [FRR-control-plane-lab](https://github.com/jdmldm1/FRR-control-plane-lab).
 
-## Run
+## Monitor an FRR you already run
 
-Build the image once (FRR base plus the agent and dashboard). The examples use it as `frr-control-plane`:
-
-```bash
-docker build -t frr-control-plane .      # or: podman build -t frr-control-plane .
-```
-
-Dashboard: `http://<host>:8080`. Set `AUTH_TOKEN` to require a token on the API.
-
-### Try it without FRR
+Build once (needs Go and Node), from the repo root:
 
 ```bash
-cd dashboard && npm install && npm run build && cd ..
-go run ./cmd/agent -simulate -node frr-nyc
+(cd dashboard && npm ci && npm run build) && go build -o agent ./cmd/agent
 ```
 
-### Docker
+Then pick where your FRR runs.
 
-Run FRR with a volume on its socket directory, then the agent in FRR's network namespace with the same volume:
+### FRR on this host
 
 ```bash
-docker run -d --name frr --privileged -v frr-run:/var/run/frr \
-  -v ./daemons:/etc/frr/daemons -v ./frr.conf:/etc/frr/frr.conf \
-  quay.io/frrouting/frr:10.2.1
-
-docker run -d --name frr-agent --network container:frr \
-  -v frr-run:/var/run/frr -e VTY_SOCKET=/var/run/frr \
-  frr-control-plane
+sudo ./agent
 ```
 
-Or both at once: `docker compose -f deploy/docker/docker-compose.yml up -d`.
+### FRR in a Docker or Podman container
 
-For an FRR container you can't change, run the agent anywhere `docker` works:
+No change to FRR needed:
 
 ```bash
-agent -vtysh "docker exec frr vtysh"
+./agent -vtysh "docker exec frr vtysh"       # or: podman exec frr vtysh
 ```
 
-### Podman
+Replace `frr` with the container name.
 
-Same commands with `podman`:
+### FRR in Kubernetes
+
+No change to FRR needed:
 
 ```bash
-podman run -d --name frr --privileged -v frr-run:/var/run/frr \
-  -v ./daemons:/etc/frr/daemons -v ./frr.conf:/etc/frr/frr.conf \
-  quay.io/frrouting/frr:10.2.1
-
-podman run -d --name frr-agent --network container:frr \
-  -v frr-run:/var/run/frr -e VTY_SOCKET=/var/run/frr \
-  frr-control-plane
-
-podman compose -f deploy/docker/docker-compose.yml up -d
-agent -vtysh "podman exec frr vtysh"
+./agent -vtysh "kubectl exec -n frr pod/frr-abc12 -c frr -- vtysh"
 ```
 
-### Kubernetes
+Use any pod and container name that has `vtysh`. Run one agent per FRR you want a dashboard for.
 
-Agent as a sidecar next to FRR, sharing an `emptyDir` with its sockets:
+### Limits of attaching from outside
 
-```bash
-kubectl apply -f deploy/kubernetes/frr-with-agent.yaml
-kubectl -n frr get pods -o wide     # pods use hostNetwork: open http://<node-ip>:8080
-```
+Routing data, history, incidents and config diffs all work. Probes, traceroute and kernel events run from the agent's own network, so they only mean something when the agent shares FRR's network. To get that, run the agent as a container beside FRR:
 
-### FRR you already run
-
-The agent needs FRR's vty sockets (`/var/run/frr`) or a way to run `vtysh`. Pick by how your FRR runs:
-
-| Your FRR | Do this |
+| FRR runs as | Agent container |
 | --- | --- |
-| Host packages / systemd | `go build -o agent ./cmd/agent && ./agent` as root, or a user in the `frrvty` group. In a container instead: `docker run -d --network host -v /var/run/frr:/var/run/frr -e VTY_SOCKET=/var/run/frr frr-control-plane` |
-| Container with a volume on `/var/run/frr` | The Docker/Podman commands above, reusing that volume |
-| Container without one | Recreate it with `-v frr-run:/var/run/frr`, or use the exec form below (no restart) |
-| Kubernetes pod (MetalLB, FRR-K8s, your own) | Add the `agent` container and a shared `emptyDir` at `/var/run/frr` in the FRR container, as in `frr-with-agent.yaml`. This restarts the pod. Without a restart, use the exec form |
+| Host packages | `docker run -d --network host -v /var/run/frr:/var/run/frr -e VTY_SOCKET=/var/run/frr frr-control-plane` |
+| Docker/Podman container started with `-v frr-run:/var/run/frr` | `docker run -d --network container:frr -v frr-run:/var/run/frr -e VTY_SOCKET=/var/run/frr frr-control-plane` |
+| Kubernetes pod | add the `agent` container and a shared `emptyDir` at `/var/run/frr` to the pod, as in `deploy/kubernetes/frr-with-agent.yaml` (restarts the pod) |
 
-Exec form, no changes to FRR, run where `docker`, `podman` or `kubectl` works:
+Build the image with `docker build -t frr-control-plane .` (or `podman build`). Use `podman` instead of `docker` in the commands above.
+
+## Install FRR and the agent together
 
 ```bash
-agent -vtysh "docker exec frr vtysh"
-agent -vtysh "kubectl exec -n frr pod/frr-abc12 -c frr -- vtysh"
+docker compose -f deploy/docker/docker-compose.yml up -d      # or: podman compose
+kubectl apply -f deploy/kubernetes/frr-with-agent.yaml        # one pod per node, hostNetwork
 ```
 
-It sees FRR's routing data, but probes and traceroute run from the agent's own network, so they are only meaningful when FRR uses the host network.
+Edit `deploy/docker/frr/` or the ConfigMap `frr-config` for your FRR configuration. Kubernetes pods use `hostNetwork`, so open `http://<node-ip>:8080`.
 
-Probing, traceroute and kernel events need the agent in FRR's network namespace (`--network host` or `hostNetwork: true`). Without it everything else still works.
+## Try it without FRR
+
+```bash
+(cd dashboard && npm ci && npm run build) && go run ./cmd/agent -simulate -node frr-nyc
+```
+
+Set `AUTH_TOKEN` on any of the above to require a token on the API.
 
 ## What a node sees
 
