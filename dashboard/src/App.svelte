@@ -28,7 +28,7 @@
 <div class="app">
   <header>
     <h1>
-      FRR Node Monitor{#if app.topo}<span class="self">&nbsp;· {app.topo.self}</span>{/if}
+      FRR Control Plane{#if app.topo}<span class="self">&nbsp;· {app.topo.self}</span>{/if}
       {#if self}<small>{self.routerId}</small>{/if}
     </h1>
     <div class="stats">
