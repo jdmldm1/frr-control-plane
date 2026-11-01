@@ -69,17 +69,25 @@ kubectl apply -f deploy/kubernetes/frr-with-agent.yaml
 kubectl -n frr get pods -o wide     # pods use hostNetwork: open http://<node-ip>:8080
 ```
 
-Add the `agent` container and the `frr-run` volume from that file to an FRR pod you already run (for example MetalLB's). From outside the cluster:
+### FRR you already run
+
+The agent needs FRR's vty sockets (`/var/run/frr`) or a way to run `vtysh`. Pick by how your FRR runs:
+
+| Your FRR | Do this |
+| --- | --- |
+| Host packages / systemd | `go build -o agent ./cmd/agent && ./agent` as root, or a user in the `frrvty` group. In a container instead: `docker run -d --network host -v /var/run/frr:/var/run/frr -e VTY_SOCKET=/var/run/frr frr-control-plane` |
+| Container with a volume on `/var/run/frr` | The Docker/Podman commands above, reusing that volume |
+| Container without one | Recreate it with `-v frr-run:/var/run/frr`, or use the exec form below (no restart) |
+| Kubernetes pod (MetalLB, FRR-K8s, your own) | Add the `agent` container and a shared `emptyDir` at `/var/run/frr` in the FRR container, as in `frr-with-agent.yaml`. This restarts the pod. Without a restart, use the exec form |
+
+Exec form, no changes to FRR, run where `docker`, `podman` or `kubectl` works:
 
 ```bash
+agent -vtysh "docker exec frr vtysh"
 agent -vtysh "kubectl exec -n frr pod/frr-abc12 -c frr -- vtysh"
 ```
 
-### Same host
-
-```bash
-agent                      # uses vtysh on PATH
-```
+It sees FRR's routing data, but probes and traceroute run from the agent's own network, so they are only meaningful when FRR uses the host network.
 
 Probing, traceroute and kernel events need the agent in FRR's network namespace (`--network host` or `hostNetwork: true`). Without it everything else still works.
 
