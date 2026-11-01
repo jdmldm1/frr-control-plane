@@ -1,6 +1,6 @@
 # FRR Control Plane
 
-A per-node monitor for [FRRouting](https://frrouting.org). One Go agent runs next to FRR, reads only that node's FRR through `vtysh`, and serves a dashboard for that node. No central server, no config file.
+Control plane dashboard for [FRRouting](https://frrouting.org). Go based agent runs next to FRR, reads only that node's FRR through and serves a svelte dashboard for that node. 
 
 Test lab: [FRR-control-plane-lab](https://github.com/jdmldm1/FRR-control-plane-lab).
 
