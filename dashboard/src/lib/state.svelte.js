@@ -1,4 +1,4 @@
-export const views = ['graph', 'incidents', 'reachability', 'links', 'config', 'events'];
+export const views = ['graph', 'incidents', 'reachability', 'links', 'routes', 'compare', 'config', 'events'];
 
 function initialView() {
   const hash = location.hash.slice(1);
@@ -19,6 +19,10 @@ export const app = $state({
   trace: null,
   traceBusy: false,
   view: initialView(),
+  routeQuery: '',
+  compare: null,
+  palette: false,
+  help: false,
 });
 
 const MAX_EVENTS = 500;
@@ -156,4 +160,14 @@ if (typeof window !== 'undefined') requestAnimationFrame(tick);
 
 export function configMarkers() {
   return app.events.filter((e) => e.type === 'config-change').map((e) => ({ t: new Date(e.time).getTime(), label: e.details }));
+}
+
+export function openRoute(query) {
+  app.routeQuery = query;
+  app.view = 'routes';
+}
+
+export function openCompare(a, b) {
+  app.compare = { a, b };
+  app.view = 'compare';
 }

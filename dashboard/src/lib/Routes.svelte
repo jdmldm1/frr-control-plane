@@ -1,0 +1,140 @@
+<script>
+  import { onMount } from 'svelte';
+  import { app, api, select } from './state.svelte.js';
+
+  let prefixes = $state([]);
+  let result = $state(null);
+  let missing = $state('');
+  let input = $state(app.routeQuery);
+
+  onMount(() => {
+    const load = () => api('/api/v1/routes').then((p) => (prefixes = p)).catch(() => {});
+    load();
+    const timer = setInterval(load, 5000);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    const query = app.routeQuery.trim();
+    input = app.routeQuery;
+    missing = '';
+    if (!query) {
+      result = null;
+      return;
+    }
+    api(`/api/v1/routes/lookup?q=${encodeURIComponent(query)}`)
+      .then((r) => (result = r))
+      .catch(() => {
+        result = null;
+        missing = `no route covers ${query}`;
+      });
+  });
+
+  const submit = (event) => {
+    event.preventDefault();
+    app.routeQuery = input;
+  };
+</script>
+
+<div class="wrap">
+  <form onsubmit={submit}>
+    <input list="prefixes" bind:value={input} placeholder="address or prefix, e.g. 10.255.0.3 or fd00:255::/64" />
+    <datalist id="prefixes">{#each prefixes as p}<option value={p.prefix}></option>{/each}</datalist>
+    <button>explore</button>
+  </form>
+
+  {#if result}
+    <h3>{result.prefix}</h3>
+    {#each result.candidates as c}
+      <article class:won={c.selected}>
+        <header>
+          <b>{c.selected ? '✓' : '✕'} {c.protocol}</b>
+          <span class="muted">distance {c.distance} · metric {c.metric}</span>
+          <span class="verdict">{c.verdict}</span>
+        </header>
+        {#each c.nextHops as hop}
+          <div class="hop" class:inactive={!hop.active}>
+            {#if hop.via}<button class="link" onclick={() => select('node', hop.via)}>{hop.via}</button>{/if}
+            <span>{hop.ip || 'connected'}</span><small class="muted">{hop.interface}</small>
+            {#if !hop.active}<small class="bad">inactive</small>{/if}
+          </div>
+        {:else}
+          <div class="muted">no next hop</div>
+        {/each}
+      </article>
+    {/each}
+  {:else if missing}
+    <p class="bad">{missing}</p>
+  {/if}
+
+  <h4>All routes ({prefixes.length})</h4>
+  <table>
+    <thead><tr><th>prefix</th><th>protocol</th><th>next hops</th><th>candidates</th></tr></thead>
+    <tbody>
+      {#each prefixes as p (p.prefix)}
+        <tr class="click" class:sel={result?.prefix === p.prefix} onclick={() => (app.routeQuery = p.prefix)}>
+          <td>{p.prefix}</td><td>{p.protocol}</td><td>{p.nextHops || 'connected'}</td><td>{p.candidates > 1 ? p.candidates : ''}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .wrap {
+    padding: 16px 20px;
+    height: 100%;
+    overflow: auto;
+    box-sizing: border-box;
+  }
+  form {
+    display: flex;
+    gap: 8px;
+    max-width: 640px;
+  }
+  input {
+    flex: 1;
+  }
+  article {
+    max-width: 760px;
+    background: #111a2e;
+    border: 1px solid #1e293b;
+    border-left: 4px solid #475569;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin: 8px 0;
+  }
+  article.won {
+    border-left-color: #22c55e;
+  }
+  header {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+  }
+  .verdict {
+    margin-left: auto;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .hop {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 2px 0 2px 16px;
+    font-size: 12px;
+  }
+  .hop.inactive {
+    opacity: 0.6;
+  }
+  .link {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .bad {
+    color: #f87171;
+  }
+  tr.sel {
+    background: #1e3a5f;
+  }
+</style>

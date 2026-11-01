@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { app, api, select, startReplay } from './state.svelte.js';
+  import { app, api, select, startReplay, openCompare } from './state.svelte.js';
   import { severityColor, fmtDur } from './util.js';
 
   let incidents = $state([]);
@@ -27,6 +27,7 @@
     const start = new Date(inc.start).getTime();
     if (await startReplay(start - 5000, Date.now() - start + 10 * 60 * 1000)) app.view = 'graph';
   }
+  const compare = (inc) => openCompare(new Date(inc.start).getTime() - 5000, new Date(inc.end ?? inc.lastActivity).getTime() + 30000);
   function openSubject(s) {
     const [a, b] = s.split('–');
     if (b) {
@@ -46,6 +47,7 @@
       <header>
         <span class="status {inc.status}">{inc.status}</span>
         <h4>{inc.title}</h4>
+        <button onclick={() => compare(inc)} title="compare the network before and after">⇄ compare</button>
         <button onclick={() => replay(inc)} title="replay this incident on the graph">▶ replay</button>
       </header>
       <div class="meta">

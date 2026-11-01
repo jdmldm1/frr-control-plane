@@ -1,12 +1,15 @@
 <script>
   import { onMount } from 'svelte';
-  import { app, connect, select } from './lib/state.svelte.js';
+  import { app, connect, select, startReplay, views } from './lib/state.svelte.js';
   import { stateColor, severityColor, fmtTime, fmtMs } from './lib/util.js';
   import Reach from './lib/Reach.svelte';
   import Incidents from './lib/Incidents.svelte';
   import Config from './lib/Config.svelte';
+  import Routes from './lib/Routes.svelte';
+  import Compare from './lib/Compare.svelte';
+  import Palette from './lib/Palette.svelte';
+  import Help from './lib/Help.svelte';
   import ReplayBar from './lib/ReplayBar.svelte';
-  import { startReplay, views } from './lib/state.svelte.js';
   import LinkTable from './lib/LinkTable.svelte';
   import EventLog from './lib/EventLog.svelte';
   import PathPicker from './lib/PathPicker.svelte';
@@ -19,11 +22,42 @@
 
   onMount(connect);
 
+  const goKeys = { g: 'graph', i: 'incidents', r: 'reachability', l: 'links', p: 'routes', d: 'compare', c: 'config', e: 'events' };
+  let lastG = 0;
+
+  function dismiss() {
+    if (app.palette || app.help) app.palette = app.help = false;
+    else select(null);
+  }
+
+  function onKey(event) {
+    if (event.key === 'Escape') return dismiss();
+    if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
+      event.preventDefault();
+      app.palette = true;
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches?.('input, textarea, select')) return;
+    if (event.key === '/') {
+      event.preventDefault();
+      app.palette = true;
+    } else if (event.key === '?') app.help = !app.help;
+    else if (Date.now() - lastG < 1000 && goKeys[event.key]) {
+      app.view = goKeys[event.key];
+      lastG = 0;
+    } else if (event.key === 'g') lastG = Date.now();
+  }
+
   const count = (xs, key, v) => xs.filter((x) => x[key] === v).length;
   let nodes = $derived(app.topo?.nodes ?? []);
   let links = $derived(app.topo?.links ?? []);
   let self = $derived(nodes.find((n) => n.self));
 </script>
+
+<svelte:window onkeydown={onKey} />
+
+{#if app.palette}<Palette />{/if}
+{#if app.help}<Help />{/if}
 
 <div class="app">
   <header>
@@ -48,6 +82,8 @@
         <small class="muted" title="kernel = netlink timestamps (ms precision); poll = snapshot diffs">({app.topo.convergenceTiming})</small></span>{/if}
     </div>
     <div class="actions">
+      <button onclick={() => (app.palette = true)} title="search routers, links and routes ( / )">⌕ search</button>
+      <button onclick={() => (app.help = true)} title="keyboard shortcuts ( ? )">?</button>
       {#if app.live?.openIncidents}
         <button class="inc" onclick={() => (app.view = 'incidents')}>⚠ {app.live.openIncidents} open incident{app.live.openIncidents > 1 ? 's' : ''}</button>
       {/if}
@@ -71,6 +107,8 @@
       {#if app.view === 'graph'}{#await import('./lib/GraphView.svelte') then m}<m.default />{/await}
       {:else if app.view === 'reachability'}<Reach />
       {:else if app.view === 'incidents'}<Incidents />
+      {:else if app.view === 'routes'}<Routes />
+      {:else if app.view === 'compare'}<Compare />
       {:else if app.view === 'config'}<Config />
       {:else if app.view === 'links'}<LinkTable />
       {:else}<EventLog />{/if}

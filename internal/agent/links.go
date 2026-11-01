@@ -118,10 +118,10 @@ func (v *view) addLocal(a adjacency) {
 			a.up, a.reason = false, "interface "+iface.Name+" down"
 		}
 	}
-	bfd := ""
+	var bfd *BFDInfo
 	if a.bfd != nil {
-		bfd = a.bfd.Status
-		if a.up && bfd == "down" {
+		bfd = bfdInfo(*a.bfd)
+		if a.up && a.bfd.Status == "down" {
 			a.up, a.reason = false, "BFD down"
 		}
 	}
@@ -341,4 +341,8 @@ func (s *Store) transition(ls *linkState, l *LinkView, now time.Time) {
 	if was == StateDown || l.State == StateDown {
 		s.conv.open(now)
 	}
+}
+
+func bfdInfo(b model.BFDPeer) *BFDInfo {
+	return &BFDInfo{Status: b.Status, DetectMs: b.DetectMs(), TxMs: b.TxMs, RxMs: b.RxMs, Multiplier: b.Multiplier, UptimeSec: b.UptimeSec}
 }

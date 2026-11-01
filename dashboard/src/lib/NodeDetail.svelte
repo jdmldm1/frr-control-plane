@@ -3,6 +3,7 @@
   import { stateColor, severityColor, seenLabel, fmtMs, fmtPct, fmtBytes, fmtDur, fmtTime, ago } from './util.js';
   import Sparkline from './Sparkline.svelte';
   import RangePicker from './RangePicker.svelte';
+  import Changes from './Changes.svelte';
 
   let { id } = $props();
   let detail = $state(null);
@@ -193,6 +194,10 @@
       <h4>Collector errors</h4>
       {#each snap.errors as err}<div class="bad"><small>{err}</small></div>{/each}
     {/if}
+  </section>
+
+  <section>
+    <Changes kind="node" {id} />
   </section>
 {:else}
   <section><div class="muted">Node {id} not found.</div></section>

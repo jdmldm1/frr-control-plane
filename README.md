@@ -28,7 +28,9 @@ Other routers are named by their BGP hostname, else router ID. Their IPv6 loopba
 
 ## Features
 
-Graph with animated traffic, reachability table, link table, shortest paths, real traceroute, incidents (events grouped per problem), replay of the last hours, running-config history with diffs, event log, webhook alerts, SQLite history.
+Graph with animated traffic, reachability and link tables (with BFD detection times), shortest paths, real traceroute, route explorer (every candidate route and why one won), incidents, replay of the last hours, side-by-side comparison of two moments, a "what changed" panel per router or link, running-config history with diffs, event log, webhook alerts, SQLite history.
+
+Press `/` to search, `?` for shortcuts (`g` then `g i r l p d c e` jumps between views).
 
 ## Configuration
 
@@ -36,7 +38,7 @@ Flags or environment variables; see `agent -h`. Common ones: `-history-db` (pers
 
 ## API
 
-`/api/v1/` `topology` · `stream` (SSE) · `nodes/{id}` · `nodes/{id}/history` · `links/history` · `path` · `reachability` · `events` · `incidents` · `trace` · `replay/frames` · `replay/at` · `config/versions` · `config/diff`
+`/api/v1/` `topology` · `stream` (SSE) · `nodes/{id}` · `nodes/{id}/history` · `links/history` · `path` · `reachability` · `events` · `incidents` · `routes` · `routes/lookup` · `changes` · `trace` · `replay/frames` · `replay/at` · `config/versions` · `config/diff`
 
 ## Test
 

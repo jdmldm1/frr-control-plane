@@ -107,6 +107,8 @@ func ParseBFDPeers(data []byte) ([]model.BFDPeer, error) {
 		ReceiveInterval  int     `json:"receive-interval"`
 		TransmitInterval int     `json:"transmit-interval"`
 		DetectMultiplier int     `json:"detect-multiplier"`
+		RemoteTransmit   int     `json:"remote-transmit-interval"`
+		RemoteMultiplier int     `json:"remote-detect-multiplier"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parse bfd peers: %w", err)
@@ -114,7 +116,8 @@ func ParseBFDPeers(data []byte) ([]model.BFDPeer, error) {
 	out := make([]model.BFDPeer, 0, len(raw))
 	for _, p := range raw {
 		out = append(out, model.BFDPeer{Peer: p.Peer, Local: p.Local, Interface: p.Interface, Status: p.Status,
-			UptimeSec: p.Uptime, RxMs: p.ReceiveInterval, TxMs: p.TransmitInterval, Multiplier: p.DetectMultiplier})
+			UptimeSec: p.Uptime, RxMs: p.ReceiveInterval, TxMs: p.TransmitInterval, Multiplier: p.DetectMultiplier,
+			RemoteTxMs: p.RemoteTransmit, RemoteMultiplier: p.RemoteMultiplier})
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Peer < out[b].Peer })
 	return out, nil

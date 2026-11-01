@@ -61,3 +61,44 @@ test('incidents, config history, traceroute and replay', async ({ page, request 
 
   expect(errors).toEqual([]);
 });
+
+test('route explorer, search, shortcuts, compare and what changed', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+
+  await page.goto('/#graph');
+  await expect(page.locator('h1')).toContainText('frr-nyc');
+
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'keyboard shortcuts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.keyboard.press('g');
+  await page.keyboard.press('i');
+  await expect(page.locator('nav button.active')).toHaveText('incidents');
+
+  await page.keyboard.press('/');
+  await page.getByPlaceholder('search routers').fill('10.255.0.2');
+  await expect(page.locator('.box .group').first()).toBeVisible();
+  await page.getByRole('button', { name: /explore route for 10.255.0.2/ }).click();
+  await expect(page.locator('nav button.active')).toHaveText('routes');
+  await expect(page.locator('.wrap h3')).toHaveText('10.255.0.2/32');
+  await expect(page.locator('article.won')).toContainText('ospf');
+  await expect(page.locator('article.won .verdict')).toContainText(/best|only/);
+
+  await request.post('/api/v1/sim/fault', { data: { a: 'frr-nyc', b: 'frr-chi', kind: 'cost', value: 70 } });
+  await page.keyboard.press('g');
+  await page.keyboard.press('l');
+  await page.locator('tbody tr', { hasText: 'frr-nyc → 10.255.0.2' }).first().click();
+  await expect(page.locator('aside')).toContainText('What changed');
+  await expect(page.locator('aside details')).toContainText('config v', { timeout: 15_000 });
+
+  await page.keyboard.press('g');
+  await page.keyboard.press('d');
+  await expect(page.locator('h4', { hasText: 'Routers' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('h4', { hasText: 'Links' })).toBeVisible();
+  await expect(page.locator('.wrap p.muted')).toContainText('links');
+
+  expect(errors).toEqual([]);
+});

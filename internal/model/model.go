@@ -146,14 +146,24 @@ type Probe struct {
 }
 
 type BFDPeer struct {
-	Peer       string  `json:"peer"`
-	Local      string  `json:"local,omitempty"`
-	Interface  string  `json:"interface,omitempty"`
-	Status     string  `json:"status"`
-	UptimeSec  float64 `json:"uptimeSec,omitempty"`
-	RxMs       int     `json:"rxMs,omitempty"`
-	TxMs       int     `json:"txMs,omitempty"`
-	Multiplier int     `json:"multiplier,omitempty"`
+	Peer             string  `json:"peer"`
+	Local            string  `json:"local,omitempty"`
+	Interface        string  `json:"interface,omitempty"`
+	Status           string  `json:"status"`
+	UptimeSec        float64 `json:"uptimeSec,omitempty"`
+	RxMs             int     `json:"rxMs,omitempty"`
+	TxMs             int     `json:"txMs,omitempty"`
+	Multiplier       int     `json:"multiplier,omitempty"`
+	RemoteTxMs       int     `json:"remoteTxMs,omitempty"`
+	RemoteMultiplier int     `json:"remoteMultiplier,omitempty"`
+}
+
+func (b BFDPeer) DetectMs() int {
+	multiplier := b.Multiplier
+	if b.RemoteMultiplier > 0 {
+		multiplier = b.RemoteMultiplier
+	}
+	return max(b.RxMs, b.RemoteTxMs) * multiplier
 }
 
 type OSPF6Neighbor struct {

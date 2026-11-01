@@ -67,6 +67,16 @@ func Handler(s *Store, static fs.FS) http.Handler {
 		return s.Events(limit, r.URL.Query().Get("subject")), nil
 	})
 
+	get("/api/v1/routes", func(r *http.Request) (any, error) { return s.RoutePrefixes(), nil })
+	get("/api/v1/routes/lookup", func(r *http.Request) (any, error) {
+		lookup, ok := s.RouteLookup(r.URL.Query().Get("q"))
+		return lookup, notFoundUnless(ok)
+	})
+	get("/api/v1/changes", func(r *http.Request) (any, error) {
+		q := r.URL.Query()
+		return s.Changes(q.Get("kind"), q.Get("id"), time.Now().Add(-historyRange(r))), nil
+	})
+
 	get("/api/v1/config/versions", func(r *http.Request) (any, error) { return s.ConfigVersions(), nil })
 	get("/api/v1/config/versions/{id}", func(r *http.Request) (any, error) {
 		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)

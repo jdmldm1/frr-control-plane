@@ -1,8 +1,9 @@
 <script>
   import { app, api, select, configMarkers } from './state.svelte.js';
-  import { stateColor, severityColor, seenLabel, fmtMs, fmtPct, fmtBps, fmtDur, fmtTime, ago } from './util.js';
+  import { stateColor, seenLabel, fmtMs, fmtPct, fmtBps, fmtDur, ago } from './util.js';
   import Sparkline from './Sparkline.svelte';
   import RangePicker from './RangePicker.svelte';
+  import Changes from './Changes.svelte';
 
   let { id } = $props();
   let history = $state([]);
@@ -10,7 +11,6 @@
 
   let link = $derived(app.topo?.links.find((l) => l.id === id));
   let reverse = $derived(link && app.topo.links.find((l) => l.source === link.target && l.target === link.source && l.protocol === link.protocol));
-  let events = $derived(app.events.filter((e) => e.subject === id).slice(0, 20));
 
   let lastFetch = 0;
   let fetchedId = '';
@@ -55,7 +55,11 @@
       <span>One-way delay</span><b>{fmtMs(link.oneWayMs)}</b>
       <span>Jitter</span><b>{fmtMs(link.jitterMs)}</b>
       <span>Loss ({link.seen === "local" ? "this direction" : "round trip"})</span><b>{fmtPct(link.lossPct)}</b>
-      {#if link.bfd}<span>BFD</span><b style="color:{link.bfd === "up" ? "#22c55e" : "#ef4444"}">{link.bfd}</b>{/if}
+      {#if link.bfd}
+        <span>BFD</span><b style="color:{link.bfd.status === 'up' ? '#22c55e' : '#ef4444'}">{link.bfd.status}</b>
+        <span>BFD detects in</span><b>{link.bfd.detectMs} ms <small class="muted">({link.bfd.txMs}/{link.bfd.rxMs} ms × {link.bfd.multiplier})</small></b>
+        {#if link.bfd.uptimeSec}<span>BFD uptime</span><b>{fmtDur(link.bfd.uptimeSec)}</b>{/if}
+      {/if}
       {#if link.note}<span>Note</span><b>{link.note}</b>{/if}
       <span>Throughput</span><b>{fmtBps(link.throughputBps)}</b>
       <span>Session uptime</span><b>{fmtDur(link.uptimeSec)}</b>
@@ -92,10 +96,7 @@
   </section>
 
   <section>
-    <h4>Recent events</h4>
-    {#each events as e}
-      <div class="ev"><small>{fmtTime(e.time)}</small> <span style="color:{severityColor[e.severity]}">{e.details}</span></div>
-    {:else}<div class="muted">no events</div>{/each}
+    <Changes kind="link" {id} />
   </section>
 {:else}
   <section><div class="muted">Link {id} not found.</div></section>
@@ -107,10 +108,5 @@
     gap: 6px;
     flex-wrap: wrap;
     margin: 8px 0;
-  }
-  .ev {
-    font-size: 12px;
-    padding: 3px 0;
-    border-bottom: 1px solid #1e293b;
   }
 </style>

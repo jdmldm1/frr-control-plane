@@ -74,7 +74,7 @@ type LinkView struct {
 	JitterMs      *float64  `json:"jitterMs,omitempty"`
 	LossPct       *float64  `json:"lossPct,omitempty"`
 	ThroughputBps float64   `json:"throughputBps"`
-	BFD           string    `json:"bfd,omitempty"`
+	BFD           *BFDInfo  `json:"bfd,omitempty"`
 	Note          string    `json:"note,omitempty"`
 	Interface     string    `json:"interface,omitempty"`
 	PeerAddress   string    `json:"peerAddress,omitempty"`
@@ -153,4 +153,13 @@ type NodeDetail struct {
 	Snapshot *model.Snapshot `json:"snapshot,omitempty"`
 	Links    []LinkView      `json:"links"`
 	Events   []Event         `json:"events"`
+}
+
+type BFDInfo struct {
+	Status     string  `json:"status"`
+	DetectMs   int     `json:"detectMs"`
+	TxMs       int     `json:"txMs"`
+	RxMs       int     `json:"rxMs"`
+	Multiplier int     `json:"multiplier"`
+	UptimeSec  float64 `json:"uptimeSec,omitempty"`
 }

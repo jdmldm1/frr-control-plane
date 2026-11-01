@@ -44,7 +44,7 @@ func labSnapshotA(t time.Time) model.Snapshot {
 		OSPF6Neighbors: []model.OSPF6Neighbor{{RouterID: "10.255.0.2", State: "Full", Interface: "eth1"}},
 		OSPF6Prefixes:  []model.OSPF6Prefix{{Router: "10.255.0.2", Prefix: "fd00:255::2/128"}, {Router: "10.255.0.4", Prefix: "fd00:255::4/128"}},
 		BFDPeers: []model.BFDPeer{
-			{Peer: "10.10.12.2", Interface: "eth1", Status: "up"},
+			{Peer: "10.10.12.2", Interface: "eth1", Status: "up", RxMs: 100, TxMs: 100, Multiplier: 3, RemoteTxMs: 150, RemoteMultiplier: 4},
 			{Peer: "10.10.14.4", Interface: "eth2", Status: "down"},
 		},
 		Probes: []model.Probe{
@@ -82,12 +82,12 @@ func TestLabFeatures(t *testing.T) {
 		t.Fatalf("path should avoid the standby static: %+v", p)
 	}
 
-	if l := linkByID(topo, "frr-control-plane>10.255.0.4:ospf"); l.State != StateDown || l.Reason != "BFD down" || l.BFD != "down" {
+	if l := linkByID(topo, "frr-control-plane>10.255.0.4:ospf"); l.State != StateDown || l.Reason != "BFD down" || l.BFD == nil || l.BFD.Status != "down" {
 		t.Fatalf("BFD link = %+v", l)
 	}
 
 	out, in := linkByID(topo, "frr-control-plane>10.255.0.2:ospf"), linkByID(topo, "10.255.0.2>frr-control-plane:ospf")
-	if out.State != StateUp || *out.LossPct != 0 || in.State != StateDegraded || *in.LossPct != 20 || out.BFD != "up" {
+	if out.State != StateUp || *out.LossPct != 0 || in.State != StateDegraded || *in.LossPct != 20 || out.BFD == nil || out.BFD.Status != "up" || out.BFD.DetectMs != 600 {
 		t.Fatalf("directional loss out=%+v in=%+v", out, in)
 	}
 

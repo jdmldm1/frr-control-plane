@@ -155,7 +155,7 @@ func TestParseLabFeatures(t *testing.T) {
 		return b
 	}
 	bfd, err := ParseBFDPeers(read("bfd-peers.json"))
-	if err != nil || len(bfd) != 6 || bfd[0].Status != "up" || bfd[0].RxMs != 100 || bfd[0].Multiplier != 3 {
+	if err != nil || len(bfd) != 6 || bfd[0].Status != "up" || bfd[0].RxMs != 100 || bfd[0].Multiplier != 3 || bfd[0].DetectMs() != 300 {
 		t.Fatalf("bfd = %+v, %v", bfd, err)
 	}
 	n6, err := ParseOSPF6Neighbors(read("ospf6-neighbor.json"))

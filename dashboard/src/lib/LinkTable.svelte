@@ -6,10 +6,12 @@
   let asc = $state(true);
   const order = { down: 0, degraded: 1, up: 2 };
 
+  const sortValue = (l, key) => (key === 'state' ? order[l.state] : key === 'bfd' ? (l.bfd?.detectMs ?? -1) : (l[key] ?? -1));
+
   let links = $derived(
     [...(app.topo?.links ?? [])].sort((a, b) => {
-      const va = sortKey === 'state' ? order[a.state] : (a[sortKey] ?? -1);
-      const vb = sortKey === 'state' ? order[b.state] : (b[sortKey] ?? -1);
+      const va = sortValue(a, sortKey);
+      const vb = sortValue(b, sortKey);
       return (va < vb ? -1 : va > vb ? 1 : 0) * (asc ? 1 : -1);
     }),
   );
@@ -30,7 +32,7 @@
     ['jitterMs', 'jitter'],
     ['lossPct', 'loss'],
     ['throughputBps', 'throughput'],
-    ['bfd', 'bfd'],
+    ['bfd', 'bfd detect'],
     ['uptimeSec', 'uptime'],
     ['flaps', 'flaps'],
   ];
@@ -58,7 +60,7 @@
           <td>{fmtMs(l.jitterMs)}</td>
           <td>{fmtPct(l.lossPct)}</td>
           <td>{fmtBps(l.throughputBps)}</td>
-          <td style="color:{l.bfd === 'up' ? '#22c55e' : l.bfd ? '#ef4444' : 'inherit'}">{l.bfd || '–'}</td>
+          <td style="color:{l.bfd?.status === 'up' ? '#22c55e' : l.bfd ? '#ef4444' : 'inherit'}">{l.bfd ? `${l.bfd.status} · ${l.bfd.detectMs} ms` : '–'}</td>
           <td>{fmtDur(l.uptimeSec)}</td>
           <td>{l.flaps}</td>
         </tr>
