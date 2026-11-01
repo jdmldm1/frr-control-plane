@@ -4,7 +4,7 @@ Control plane dashboard for [FRRouting](https://frrouting.org). Go based agent r
 
 The dashboard is served at `http://<host>:8080`.
 
-Want to test it? Here is a quick test lab: [FRR-control-plane-lab](https://github.com/jdmldm1/FRR-control-plane-lab).
+Want to test it? Spool up a quick test lab with this ->  [FRR-control-plane-lab](https://github.com/jdmldm1/FRR-control-plane-lab).
 
 ## Screenshots
 
