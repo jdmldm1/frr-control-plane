@@ -1,0 +1,33 @@
+# Works with `docker compose up` and `podman compose up`.
+# The agent shares FRR's network namespace and vty socket directory, so it
+# talks to FRR directly and probes from FRR's own addresses.
+services:
+  frr:
+    image: quay.io/frrouting/frr:10.2.1
+    network_mode: host
+    cap_add: [NET_ADMIN, SYS_ADMIN, NET_RAW]
+    volumes:
+      - ./frr/daemons:/etc/frr/daemons:ro
+      - ./frr/frr.conf:/etc/frr/frr.conf
+      - frr-run:/var/run/frr
+    restart: unless-stopped
+
+  agent:
+    image: ghcr.io/jdmldm1/frr-control-plane:latest
+    build: ../..
+    network_mode: host
+    cap_add: [NET_RAW]
+    depends_on: [frr]
+    environment:
+      VTY_SOCKET: /var/run/frr
+      LISTEN_ADDR: :8080
+      HISTORY_DB: /data/history.db
+      # AUTH_TOKEN: change-me
+    volumes:
+      - frr-run:/var/run/frr
+      - agent-data:/data
+    restart: unless-stopped
+
+volumes:
+  frr-run:
+  agent-data:

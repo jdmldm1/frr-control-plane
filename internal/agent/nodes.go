@@ -72,6 +72,9 @@ func (v *view) remoteHealth(nv *NodeView) {
 		if rtt > cfg.DegradedE2ELatencyMs {
 			nv.degrade(fmt.Sprintf("end-to-end RTT %.1f ms", rtt))
 		}
+	case probed && nv.Route != nil && !v.s.answered[nv.RouterID]:
+		nv.Status = StatusUnknown
+		nv.Reasons = append(nv.Reasons, "routed, but no agent answers probes there")
 	case probed:
 		nv.ProbeLoss, nv.Status = &loss, StatusDown
 		nv.Reasons = append(nv.Reasons, "end-to-end probe got no replies")

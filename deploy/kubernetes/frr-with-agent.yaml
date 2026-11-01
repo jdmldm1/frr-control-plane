@@ -1,0 +1,61 @@
+# One FRR pod per node with the agent beside it. `kubectl apply -f` or
+# `podman kube play` both accept this. To monitor FRR you already run, add only
+# the `agent` container and the shared `frr-run` volume to its pod.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: frr
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: frr-control-plane
+  namespace: frr
+stringData:
+  token: change-me
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: frr
+  namespace: frr
+spec:
+  selector:
+    matchLabels: {app: frr}
+  template:
+    metadata:
+      labels: {app: frr}
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: frr
+          image: quay.io/frrouting/frr:10.2.1
+          securityContext:
+            capabilities: {add: [NET_ADMIN, SYS_ADMIN, NET_RAW]}
+          volumeMounts:
+            - {name: frr-run, mountPath: /var/run/frr}
+            - {name: frr-config, mountPath: /etc/frr}
+        - name: agent
+          image: ghcr.io/jdmldm1/frr-control-plane:latest
+          securityContext:
+            capabilities: {add: [NET_RAW]}
+          env:
+            - {name: VTY_SOCKET, value: /var/run/frr}
+            - {name: LISTEN_ADDR, value: ":8080"}
+            - name: NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+            - name: AUTH_TOKEN
+              valueFrom: {secretKeyRef: {name: frr-control-plane, key: token}}
+          ports:
+            - {name: dashboard, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: dashboard}
+          volumeMounts:
+            - {name: frr-run, mountPath: /var/run/frr}
+      volumes:
+        - name: frr-run
+          emptyDir: {}
+        - name: frr-config
+          configMap:
+            name: frr-config

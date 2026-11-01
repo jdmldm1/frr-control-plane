@@ -94,3 +94,16 @@ func TestVRFRouteLookup(t *testing.T) {
 		t.Fatalf("red prefixes = %+v", p)
 	}
 }
+
+func TestRoutedRouterWithoutAgentIsUnknownNotDown(t *testing.T) {
+	s := NewStore(DefaultConfig(), "isis1")
+	snap := isisSnapshot([]model.Probe{{Address: "10.9.0.2", Kind: "e2e", Sent: 5, LossPct: 100}})
+	snap.Routes = []model.Route{{Prefix: "10.9.0.2/32", Protocol: "isis", Selected: true, NextHop: "172.21.0.3", Interface: "eth0",
+		NextHops: []model.NextHop{{IP: "172.21.0.3", Interface: "eth0", Active: true}}}}
+	s.Ingest(snap)
+	for _, n := range s.Topology().Nodes {
+		if n.ID == "isis2" && n.Status != StatusUnknown {
+			t.Fatalf("isis2 = %s %v, want unknown", n.Status, n.Reasons)
+		}
+	}
+}
