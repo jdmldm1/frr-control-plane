@@ -42,14 +42,14 @@
   .box {
     width: 420px;
     align-self: flex-start;
-    background: #0f172a;
-    border: 1px solid #334155;
+    background: #030712;
+    border: 1px solid #374151;
     border-radius: 10px;
     padding: 16px 20px;
   }
   kbd {
-    background: #1e293b;
-    border: 1px solid #334155;
+    background: #1f2937;
+    border: 1px solid #374151;
     border-radius: 4px;
     padding: 1px 6px;
     font-size: 12px;

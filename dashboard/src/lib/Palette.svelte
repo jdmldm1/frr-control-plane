@@ -82,15 +82,15 @@
     max-height: 60vh;
     display: flex;
     flex-direction: column;
-    background: #0f172a;
-    border: 1px solid #334155;
+    background: #030712;
+    border: 1px solid #374151;
     border-radius: 10px;
     overflow: hidden;
     align-self: flex-start;
   }
   input {
     border: none;
-    border-bottom: 1px solid #334155;
+    border-bottom: 1px solid #374151;
     border-radius: 0;
     padding: 12px 14px;
     font-size: 15px;
@@ -106,7 +106,7 @@
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #64748b;
+    color: #6b7280;
   }
   li button {
     display: flex;
@@ -119,7 +119,7 @@
     padding: 6px 14px;
   }
   li button.active {
-    background: #0c4a6e;
+    background: #1e3a8a;
   }
   .empty {
     padding: 12px 14px;

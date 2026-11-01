@@ -1,5 +1,5 @@
 <script>
-  let { values = [], times = [], markers = [], color = '#38bdf8', height = 36, label = '', format = (v) => v } = $props();
+  let { values = [], times = [], markers = [], color = '#3b82f6', height = 36, label = '', format = (v) => v } = $props();
   const width = 260;
 
   let finite = $derived(values.filter((v) => v != null));
@@ -38,14 +38,14 @@
     display: flex;
     justify-content: space-between;
     font-size: 11px;
-    color: #94a3b8;
+    color: #9ca3af;
   }
   small {
-    color: #64748b;
+    color: #6b7280;
   }
   svg {
     width: 100%;
-    background: #0b1222;
+    background: #0b101a;
     border-radius: 4px;
   }
 </style>

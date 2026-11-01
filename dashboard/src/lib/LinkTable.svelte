@@ -60,7 +60,7 @@
           <td>{fmtMs(l.jitterMs)}</td>
           <td>{fmtPct(l.lossPct)}</td>
           <td>{fmtBps(l.throughputBps)}</td>
-          <td style="color:{l.bfd?.status === 'up' ? '#22c55e' : l.bfd ? '#ef4444' : 'inherit'}">{l.bfd ? `${l.bfd.status} · ${l.bfd.detectMs} ms` : '–'}</td>
+          <td style="color:{l.bfd?.status === 'up' ? '#10b981' : l.bfd ? '#ef4444' : 'inherit'}">{l.bfd ? `${l.bfd.status} · ${l.bfd.detectMs} ms` : '–'}</td>
           <td>{fmtDur(l.uptimeSec)}</td>
           <td>{l.flaps}</td>
         </tr>
@@ -77,6 +77,6 @@
     box-sizing: border-box;
   }
   .sel {
-    background: #1e3a5f;
+    background: #172554;
   }
 </style>

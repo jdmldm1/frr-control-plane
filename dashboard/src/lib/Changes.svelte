@@ -52,14 +52,14 @@
     font-size: 11px;
   }
   .windows button.active {
-    background: #0c4a6e;
-    border-color: #38bdf8;
+    background: #1e3a8a;
+    border-color: #3b82f6;
   }
   .ev,
   summary {
     font-size: 12px;
     padding: 3px 0;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 1px solid #1f2937;
   }
   summary {
     cursor: pointer;
@@ -71,13 +71,13 @@
     padding: 0 6px;
   }
   .add {
-    color: #4ade80;
+    color: #34d399;
   }
   .del {
     color: #f87171;
   }
   .line.add {
-    background: #14532d66;
+    background: #064e3b66;
   }
   .line.del {
     background: #7f1d1d66;

@@ -90,8 +90,8 @@
   }
   article {
     max-width: 900px;
-    background: #111a2e;
-    border: 1px solid #1e293b;
+    background: #0f1623;
+    border: 1px solid #1f2937;
     border-left: 4px solid;
     border-radius: 8px;
     padding: 10px 14px;
@@ -116,18 +116,18 @@
     text-transform: uppercase;
     border-radius: 4px;
     padding: 1px 6px;
-    color: #0f172a;
-    background: #64748b;
+    color: #030712;
+    background: #6b7280;
   }
   .status.active {
     background: #ef4444;
     animation: pulse 1.2s infinite;
   }
   .status.ongoing {
-    background: #eab308;
+    background: #f59e0b;
   }
   .status.resolved {
-    background: #22c55e;
+    background: #10b981;
   }
   @keyframes pulse {
     50% {
@@ -138,11 +138,11 @@
     display: flex;
     gap: 14px;
     font-size: 12px;
-    color: #94a3b8;
+    color: #9ca3af;
     margin: 4px 0;
   }
   .conv {
-    color: #38bdf8;
+    color: #3b82f6;
     font-weight: 600;
   }
   .chip {
@@ -165,7 +165,7 @@
     width: 64px;
     flex: none;
     text-align: right;
-    color: #64748b;
+    color: #6b7280;
     font-variant-numeric: tabular-nums;
   }
   .dot {
@@ -175,6 +175,6 @@
     margin: 0;
   }
   code {
-    color: #cbd5e1;
+    color: #d1d5db;
   }
 </style>

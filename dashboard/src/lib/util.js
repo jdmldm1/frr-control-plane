@@ -1,17 +1,17 @@
 export const stateColor = {
-  up: '#22c55e',
-  degraded: '#eab308',
+  up: '#10b981',
+  degraded: '#f59e0b',
   down: '#ef4444',
-  healthy: '#22c55e',
+  healthy: '#10b981',
   stale: '#6b7280',
   unknown: '#6b7280',
 };
 
-export const severityColor = { info: '#60a5fa', warning: '#eab308', error: '#ef4444' };
+export const severityColor = { info: '#60a5fa', warning: '#f59e0b', error: '#ef4444' };
 
-export const PATH_COLOR = '#38bdf8';
-export const SELF_COLOR = '#f8fafc';
-export const INFERRED_COLOR = '#94a3b8';
+export const PATH_COLOR = '#06b6d4';
+export const SELF_COLOR = '#f3f4f6';
+export const INFERRED_COLOR = '#9ca3af';
 
 export const seenLabel = { local: 'measured here', lsdb: 'OSPF database', route: 'inferred from routes' };
 
@@ -68,7 +68,7 @@ export function linkLabel(l) {
   return `${l.source} → ${l.target} (${l.protocol})`;
 }
 
-export const TRACE_COLOR = '#d946ef';
+export const TRACE_COLOR = '#a855f7';
 
 export function flowSpeed(bps) {
   return 12 + 22 * Math.log10(1 + bps / 1e5);

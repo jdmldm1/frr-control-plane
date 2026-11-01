@@ -1,9 +1,19 @@
 :root {
   color-scheme: dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --bg-main: #030712;
+  --bg-panel: #0b101a;
+  --bg-card: #111827;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --accent: #3b82f6;
+  --radius: 8px;
+  --mono: 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
-  color: #cbd5e1;
-  background: #0f172a;
+  color: #d1d5db;
+  background: var(--bg-main);
 }
 
 body {
@@ -13,13 +23,15 @@ body {
 h3 {
   margin: 0 0 8px;
   font-size: 15px;
-  color: #f1f5f9;
+  color: var(--text);
 }
 
 h4 {
   margin: 12px 0 6px;
-  font-size: 13px;
-  color: #e2e8f0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 button,
@@ -27,11 +39,12 @@ select,
 input {
   font: inherit;
   font-size: 13px;
-  color: #e2e8f0;
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 5px;
-  padding: 4px 9px;
+  color: #e5e7eb;
+  background: rgba(31, 41, 55, 0.5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  transition: border-color 0.15s, background 0.15s;
 }
 
 button {
@@ -39,12 +52,20 @@ button {
 }
 
 button:hover {
-  border-color: #64748b;
+  border-color: var(--border-strong);
+  background: rgba(55, 65, 81, 0.5);
+}
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
 }
 
 aside section {
-  padding: 12px 14px;
-  border-bottom: 1px solid #1e293b;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
 }
 
 table {
@@ -55,26 +76,35 @@ table {
 
 th {
   text-align: left;
-  color: #94a3b8;
-  font-weight: 500;
-  padding: 4px 6px;
-  border-bottom: 1px solid #334155;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 6px;
+  border-bottom: 1px solid var(--border-strong);
   user-select: none;
 }
 
 td {
-  padding: 4px 6px;
-  border-bottom: 1px solid #1e293b;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 
 td small,
 .muted {
-  color: #64748b;
+  color: #6b7280;
 }
 
 .muted {
   font-size: 12px;
+}
+
+pre,
+kbd,
+code {
+  font-family: var(--mono);
 }
 
 .click {
@@ -82,7 +112,7 @@ td small,
 }
 
 tr.click:hover {
-  background: #1e293b;
+  background: rgba(55, 65, 81, 0.4);
 }
 
 .title {
@@ -100,7 +130,7 @@ tr.click:hover {
 .x {
   background: none;
   border: none;
-  color: #64748b;
+  color: #6b7280;
 }
 
 .dot {
@@ -114,17 +144,17 @@ tr.click:hover {
 .kv {
   display: grid;
   grid-template-columns: 110px 1fr;
-  gap: 3px 10px;
+  gap: 4px 10px;
   font-size: 12px;
 }
 
 .kv span {
-  color: #94a3b8;
+  color: var(--muted);
 }
 
 .kv b {
   font-weight: 500;
-  color: #e2e8f0;
+  color: #e5e7eb;
 }
 
 .chips {
@@ -135,9 +165,10 @@ tr.click:hover {
 }
 
 .chip {
-  background: #1e3a5f;
-  color: #bae6fd;
-  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.15);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 4px;
   padding: 1px 8px;
   font-size: 11px;
 }
@@ -145,16 +176,17 @@ tr.click:hover {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 4px;
   margin-bottom: 8px;
 }
 
 .tabs button {
-  padding: 2px 8px;
+  padding: 3px 9px;
   font-size: 12px;
 }
 
 .tabs button.active {
-  background: #0c4a6e;
-  border-color: #38bdf8;
+  background: rgba(59, 130, 246, 0.2);
+  border-color: var(--accent);
+  color: var(--text);
 }

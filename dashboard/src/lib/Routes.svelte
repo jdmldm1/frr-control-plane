@@ -97,15 +97,15 @@
   }
   article {
     max-width: 760px;
-    background: #111a2e;
-    border: 1px solid #1e293b;
+    background: #0f1623;
+    border: 1px solid #1f2937;
     border-left: 4px solid #475569;
     border-radius: 8px;
     padding: 8px 12px;
     margin: 8px 0;
   }
   article.won {
-    border-left-color: #22c55e;
+    border-left-color: #10b981;
   }
   header {
     display: flex;
@@ -115,7 +115,7 @@
   .verdict {
     margin-left: auto;
     font-size: 12px;
-    color: #94a3b8;
+    color: #9ca3af;
   }
   .hop {
     display: flex;
@@ -135,6 +135,6 @@
     color: #f87171;
   }
   tr.sel {
-    background: #1e3a5f;
+    background: #172554;
   }
 </style>

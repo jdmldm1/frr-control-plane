@@ -106,13 +106,13 @@
     align-items: center;
   }
   .node {
-    background: #0c4a6e;
-    border-color: #38bdf8;
+    background: #1e3a8a;
+    border-color: #3b82f6;
   }
   .hop {
     background: none;
     border: none;
-    color: #94a3b8;
+    color: #9ca3af;
     font-size: 11px;
     padding: 0 2px;
   }
@@ -121,16 +121,16 @@
     font-size: 12px;
   }
   .trace .ok {
-    color: #4ade80;
+    color: #34d399;
   }
   .trace-btn {
-    border-color: #d946ef;
-    color: #f0abfc;
+    border-color: #a855f7;
+    color: #d8b4fe;
   }
   .flow {
     margin-top: 4px;
     padding-left: 6px;
-    border-left: 2px solid #d946ef;
+    border-left: 2px solid #a855f7;
   }
   .hop-row {
     display: flex;
@@ -138,7 +138,7 @@
   }
   .ttl {
     width: 14px;
-    color: #64748b;
+    color: #6b7280;
   }
   .rtt {
     margin-left: auto;

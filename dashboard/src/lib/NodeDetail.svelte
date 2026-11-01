@@ -68,7 +68,7 @@
         <ul class="reasons">{#each node.reasons as r}<li>{r}</li>{/each}</ul>
       {/if}
       <RangePicker />
-      <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="end-to-end RTT from this node" values={history.map((h) => h.latencyMs ?? null)} color="#38bdf8" format={fmtMs} />
+      <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="end-to-end RTT from this node" values={history.map((h) => h.latencyMs ?? null)} color="#3b82f6" format={fmtMs} />
       <p class="muted">Seen from this node only: its routes, probes and the OSPF database. This router's own dashboard has its full detail.</p>
     {:else}
     <div class="kv">
@@ -87,7 +87,7 @@
     {/if}
     <div class="chips">{#each node.daemons as d}<span class="chip">{d}</span>{/each}</div>
     <RangePicker />
-    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="health" values={history.map((h) => h.health)} color="#22c55e" />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="health" values={history.map((h) => h.health)} color="#10b981" />
     <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="route count" values={history.map((h) => h.routeCount)} color="#a78bfa" />
     {/if}
   </section>
@@ -106,15 +106,15 @@
         <tbody>
           {#each snap.ospfNeighbors ?? [] as n}
             <tr><td>OSPF</td><td>{n.routerId}<br /><small>{n.address} {n.interface}</small></td>
-              <td style="color:{n.state.startsWith('Full') ? '#22c55e' : '#eab308'}">{n.state}</td><td>{fmtDur(n.uptimeSec)}</td><td></td></tr>
+              <td style="color:{n.state.startsWith('Full') ? '#10b981' : '#f59e0b'}">{n.state}</td><td>{fmtDur(n.uptimeSec)}</td><td></td></tr>
           {/each}
           {#each snap.ospf6Neighbors ?? [] as n}
             <tr><td>OSPFv3</td><td>{n.routerId}<br /><small>{n.interface}</small></td>
-              <td style="color:{n.state.startsWith('Full') ? '#22c55e' : '#eab308'}">{n.state}</td><td>{fmtDur(n.uptimeSec)}</td><td></td></tr>
+              <td style="color:{n.state.startsWith('Full') ? '#10b981' : '#f59e0b'}">{n.state}</td><td>{fmtDur(n.uptimeSec)}</td><td></td></tr>
           {/each}
           {#each snap.bgpPeers ?? [] as p}
             <tr><td>BGP</td><td>{p.hostname || p.routerId || p.address}<br /><small>{p.address} · AS {p.remoteAs}</small></td>
-              <td style="color:{p.state === 'Established' ? '#22c55e' : '#ef4444'}">{p.state}</td><td>{fmtDur(p.uptimeSec)}</td><td>{p.prefixesReceived}</td></tr>
+              <td style="color:{p.state === 'Established' ? '#10b981' : '#ef4444'}">{p.state}</td><td>{fmtDur(p.uptimeSec)}</td><td>{p.prefixesReceived}</td></tr>
           {/each}
         </tbody>
       </table>
@@ -138,7 +138,7 @@
           {#each snap.interfaces as i}
             <tr>
               <td>{i.name}<br /><small>mtu {i.mtu}{i.ospfCost ? ` · cost ${i.ospfCost}` : ''}</small></td>
-              <td style="color:{i.up ? '#22c55e' : '#ef4444'}">{i.up ? 'up' : 'down'}</td>
+              <td style="color:{i.up ? '#10b981' : '#ef4444'}">{i.up ? 'up' : 'down'}</td>
               <td><small>{(i.addresses ?? []).join(' ')}</small></td>
               <td>{fmtBytes(i.rxBytes)}<br /><small>{i.rxPackets} pk{i.rxErrors ? ` · ${i.rxErrors} err` : ''}</small></td>
               <td>{fmtBytes(i.txBytes)}<br /><small>{i.txPackets} pk{i.txErrors ? ` · ${i.txErrors} err` : ''}</small></td>
@@ -170,7 +170,7 @@
         <tbody>
           {#each snap.bfdPeers as b}
             <tr><td>{b.peer}<br /><small>{b.interface}</small></td>
-              <td style="color:{b.status === 'up' ? '#22c55e' : '#ef4444'}">{b.status}</td><td>{fmtDur(b.uptimeSec)}</td>
+              <td style="color:{b.status === 'up' ? '#10b981' : '#ef4444'}">{b.status}</td><td>{fmtDur(b.uptimeSec)}</td>
               <td><small>{b.txMs}/{b.rxMs} ms ×{b.multiplier}<br />detect {b.rxMs * b.multiplier} ms</small></td></tr>
           {/each}
         </tbody>
@@ -181,7 +181,7 @@
         <tbody>
           {#each snap.probes ?? [] as p}
             <tr><td>{p.address}</td><td>{p.kind}</td><td>{p.received ? fmtMs(p.latencyMs) : '–'}{#if p.received > 1}<br /><small>±{fmtMs(p.jitterMs)}</small>{/if}</td><td>{fmtMs(p.forwardMs)}{#if p.clock === 'unsynced'}<br /><small class="warn">clock skew</small>{/if}</td>
-              <td style="color:{p.lossPct >= 50 ? '#ef4444' : p.lossPct > 0 ? '#eab308' : 'inherit'}">{fmtPct(p.lossPct)}{#if p.forwardLossPct != null}<br /><small>{fmtPct(p.forwardLossPct)} / {fmtPct(p.reverseLossPct)}</small>{/if}</td></tr>
+              <td style="color:{p.lossPct >= 50 ? '#ef4444' : p.lossPct > 0 ? '#f59e0b' : 'inherit'}">{fmtPct(p.lossPct)}{#if p.forwardLossPct != null}<br /><small>{fmtPct(p.forwardLossPct)} / {fmtPct(p.reverseLossPct)}</small>{/if}</td></tr>
           {/each}
         </tbody>
       </table>
@@ -205,19 +205,19 @@
 
 <style>
   .warn {
-    color: #fbbf24;
+    color: #f59e0b;
     font-size: 12px;
   }
   .reasons {
     margin: 6px 0;
     padding-left: 18px;
-    color: #fbbf24;
+    color: #f59e0b;
     font-size: 12px;
   }
   .ev {
     font-size: 12px;
     padding: 3px 0;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 1px solid #1f2937;
   }
   .bad {
     color: #f87171;

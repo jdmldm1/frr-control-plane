@@ -83,7 +83,7 @@
     min-height: 0;
   }
   .versions {
-    border-right: 1px solid #1e293b;
+    border-right: 1px solid #1f2937;
     overflow: auto;
     padding: 14px;
   }
@@ -94,16 +94,16 @@
     margin-bottom: 6px;
   }
   .ver.sel {
-    border-color: #38bdf8;
-    background: #0c4a6e;
+    border-color: #3b82f6;
+    background: #1e3a8a;
   }
   .body {
     overflow: auto;
     padding: 14px 18px;
   }
   pre {
-    background: #0b1222;
-    border: 1px solid #1e293b;
+    background: #0b101a;
+    border: 1px solid #1f2937;
     border-radius: 6px;
     padding: 10px;
     font-size: 12px;
@@ -114,10 +114,10 @@
     white-space: pre;
   }
   .add {
-    color: #4ade80;
+    color: #34d399;
   }
   .l.add {
-    background: #14532d66;
+    background: #064e3b66;
   }
   .del {
     color: #f87171;
@@ -126,7 +126,7 @@
     background: #7f1d1d66;
   }
   .fold {
-    color: #64748b;
+    color: #6b7280;
   }
   .tabs button:disabled {
     opacity: 0.4;

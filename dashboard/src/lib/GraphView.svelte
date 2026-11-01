@@ -22,11 +22,11 @@
         width: 34,
         height: 34,
         'border-width': 2,
-        'border-color': '#0f172a',
+        'border-color': '#030712',
       },
     },
     { selector: 'node[?self]', style: { width: 46, height: 46, 'border-color': SELF_COLOR, 'border-width': 4, 'font-weight': 'bold' } },
-    { selector: 'node.selected', style: { 'border-color': '#f8fafc', 'border-width': 4 } },
+    { selector: 'node.selected', style: { 'border-color': '#f3f4f6', 'border-width': 4 } },
     { selector: 'node.onpath', style: { 'border-color': PATH_COLOR, 'border-width': 5 } },
     {
       selector: 'edge',
@@ -40,9 +40,9 @@
         'arrow-scale': 1.1,
         label: 'data(label)',
         'font-size': 9,
-        color: '#94a3b8',
+        color: '#9ca3af',
         'text-rotation': 'autorotate',
-        'text-background-color': '#0f172a',
+        'text-background-color': '#030712',
         'text-background-opacity': 0.8,
         'text-background-padding': 2,
       },
@@ -51,7 +51,7 @@
     { selector: 'edge[seen = "route"]', style: { 'line-style': 'dotted', opacity: 0.8 } },
     { selector: 'edge[?standby]', style: { 'line-style': 'dashed', opacity: 0.6 } },
     { selector: 'edge[state = "down"]', style: { 'line-style': 'dashed' } },
-    { selector: 'edge.selected', style: { 'underlay-color': '#f8fafc', 'underlay-opacity': 0.25, 'underlay-padding': 4 } },
+    { selector: 'edge.selected', style: { 'underlay-color': '#f3f4f6', 'underlay-opacity': 0.25, 'underlay-padding': 4 } },
     {
       selector: 'edge.onpath',
       style: { 'underlay-color': PATH_COLOR, 'underlay-opacity': 0.55, 'underlay-padding': 5, 'z-index': 10 },
@@ -219,6 +219,6 @@
   .graph {
     width: 100%;
     height: 100%;
-    background: radial-gradient(circle at 50% 40%, #1e293b, #0f172a 70%);
+    background: radial-gradient(circle at 50% 40%, #1f2937, #030712 70%);
   }
 </style>

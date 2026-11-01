@@ -26,7 +26,7 @@
     font-size: 11px;
   }
   button.active {
-    background: #0c4a6e;
-    border-color: #38bdf8;
+    background: #1e3a8a;
+    border-color: #3b82f6;
   }
 </style>

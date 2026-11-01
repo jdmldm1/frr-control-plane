@@ -69,7 +69,7 @@
     white-space: nowrap;
   }
   .sev {
-    color: #0f172a;
+    color: #030712;
     border-radius: 4px;
     padding: 1px 6px;
     font-size: 11px;

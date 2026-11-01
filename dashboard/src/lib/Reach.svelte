@@ -76,19 +76,19 @@
     border-radius: 10px;
     padding: 1px 9px;
     font-weight: 600;
-    color: #0f172a;
+    color: #030712;
   }
   .yes {
-    background: #22c55e;
+    background: #10b981;
   }
   .warn {
-    background: #eab308;
+    background: #f59e0b;
   }
   .no {
     background: #ef4444;
   }
   .ecmp {
-    color: #38bdf8;
+    color: #3b82f6;
     font-weight: 600;
   }
   .bad {

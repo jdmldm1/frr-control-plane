@@ -56,7 +56,7 @@
       <span>Jitter</span><b>{fmtMs(link.jitterMs)}</b>
       <span>Loss ({link.seen === "local" ? "this direction" : "round trip"})</span><b>{fmtPct(link.lossPct)}</b>
       {#if link.bfd}
-        <span>BFD</span><b style="color:{link.bfd.status === 'up' ? '#22c55e' : '#ef4444'}">{link.bfd.status}</b>
+        <span>BFD</span><b style="color:{link.bfd.status === 'up' ? '#10b981' : '#ef4444'}">{link.bfd.status}</b>
         <span>BFD detects in</span><b>{link.bfd.detectMs} ms <small class="muted">({link.bfd.txMs}/{link.bfd.rxMs} ms × {link.bfd.multiplier})</small></b>
         {#if link.bfd.uptimeSec}<span>BFD uptime</span><b>{fmtDur(link.bfd.uptimeSec)}</b>{/if}
       {/if}
@@ -73,11 +73,11 @@
     </div>
     {#if link.seen === 'local'}
     <RangePicker />
-    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="one-way delay" values={history.map((h) => h.oneWayMs ?? null)} color="#38bdf8" format={fmtMs} />
-    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="round trip" values={history.map((h) => h.latencyMs ?? null)} color="#0ea5e9" format={fmtMs} />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="one-way delay" values={history.map((h) => h.oneWayMs ?? null)} color="#3b82f6" format={fmtMs} />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="round trip" values={history.map((h) => h.latencyMs ?? null)} color="#2563eb" format={fmtMs} />
     <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="jitter" values={history.map((h) => h.jitterMs ?? null)} color="#a78bfa" format={fmtMs} />
     <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="loss" values={history.map((h) => h.lossPct ?? null)} color="#f87171" format={fmtPct} />
-    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="throughput" values={history.map((h) => h.throughputBps)} color="#22c55e" format={fmtBps} />
+    <Sparkline times={history.map((h) => new Date(h.t).getTime())} markers={configMarkers()} label="throughput" values={history.map((h) => h.throughputBps)} color="#10b981" format={fmtBps} />
     {:else}
       <p class="muted">{link.seen === 'lsdb' ? 'Advertised in the OSPF database. Neither end is this node, so it is not measured from here.' : 'Inferred: this node routes to the target via the source, but cannot see how the source gets there.'}</p>
     {/if}

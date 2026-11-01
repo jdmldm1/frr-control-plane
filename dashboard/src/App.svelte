@@ -163,22 +163,23 @@
     justify-content: space-between;
     gap: 48px;
     padding: 14px 24px;
-    background: #0b1222;
-    border-bottom: 1px solid #1e293b;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
   }
   h1 {
     font-size: 17px;
     margin: 0;
+    font-weight: 700;
     white-space: nowrap;
   }
   h1 .self {
-    color: #38bdf8;
+    color: #3b82f6;
   }
   h1 small {
     margin-left: 6px;
     font-size: 12px;
     font-weight: 400;
-    color: #64748b;
+    color: #6b7280;
   }
   .stats {
     display: flex;
@@ -194,7 +195,7 @@
     gap: 20px;
   }
   .pill {
-    color: #0f172a;
+    color: #030712;
     border-radius: 10px;
     padding: 1px 7px;
     margin-left: 4px;
@@ -221,14 +222,14 @@
     color: #f87171;
   }
   .conn.ok {
-    color: #22c55e;
+    color: #10b981;
   }
   nav {
     display: flex;
     gap: 2px;
     padding: 0 12px;
-    background: #0b1222;
-    border-bottom: 1px solid #1e293b;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
   }
   nav button {
     border: none;
@@ -236,11 +237,17 @@
     border-bottom: 2px solid transparent;
     border-radius: 0;
     padding: 8px 14px;
+    color: var(--muted);
     text-transform: capitalize;
   }
+  nav button:hover {
+    color: var(--text);
+    background: none;
+  }
   nav button.active {
-    border-bottom-color: #38bdf8;
-    color: #f8fafc;
+    border-bottom-color: var(--accent);
+    box-shadow: 0 8px 16px -10px rgba(59, 130, 246, 0.5);
+    color: #f3f4f6;
   }
   main {
     display: grid;
@@ -253,9 +260,9 @@
     overflow: hidden;
   }
   aside {
-    border-left: 1px solid #1e293b;
+    border-left: 1px solid var(--border);
     overflow-y: auto;
-    background: #0b1222;
+    background: var(--bg-panel);
   }
   .legend {
     position: absolute;
@@ -265,7 +272,7 @@
     display: flex;
     gap: 12px;
     font-size: 12px;
-    background: #0f172add;
+    background: #030712dd;
     padding: 6px 10px;
     border-radius: 6px;
   }
@@ -283,7 +290,7 @@
     text-align: left;
     background: none;
     border: none;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 1px solid #1f2937;
     border-radius: 0;
     padding: 4px 0;
     font-size: 12px;

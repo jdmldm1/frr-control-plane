@@ -178,14 +178,14 @@
     color: #fde68a;
   }
   pre {
-    background: #0b1222;
-    border: 1px solid #1e293b;
+    background: #0b101a;
+    border: 1px solid #1f2937;
     border-radius: 6px;
     padding: 8px;
     font-size: 12px;
   }
   .add {
-    color: #4ade80;
+    color: #34d399;
   }
   .del {
     color: #f87171;
@@ -193,6 +193,6 @@
   .ev {
     font-size: 12px;
     padding: 3px 0;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 1px solid #1f2937;
   }
 </style>
