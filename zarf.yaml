@@ -1,0 +1,27 @@
+kind: ZarfPackageConfig
+
+metadata:
+  name: frr-control-plane
+  description: FRR with a per-node control plane dashboard, one pod per node
+  version: 0.1.0
+
+variables:
+  - name: AUTH_TOKEN
+    description: Token required by the dashboard API (leave blank for none)
+    default: ""
+    prompt: true
+    sensitive: true
+
+components:
+  - name: frr-control-plane
+    required: true
+    manifests:
+      - name: frr-control-plane
+        namespace: frr
+        files:
+          - deploy/zarf/secret.yaml
+          - deploy/kubernetes/frr-config.yaml
+          - deploy/kubernetes/frr-with-agent.yaml
+    images:
+      - ghcr.io/jdmldm1/frr-control-plane:0.1.0
+      - quay.io/frrouting/frr:10.2.1

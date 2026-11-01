@@ -69,10 +69,28 @@ Build the image with `docker build -t frr-control-plane .` (or `podman build`). 
 
 ```bash
 docker compose -f deploy/docker/docker-compose.yml up -d      # or: podman compose
-kubectl apply -f deploy/kubernetes/frr-with-agent.yaml        # one pod per node, hostNetwork
 ```
 
-Edit `deploy/docker/frr/` or the ConfigMap `frr-config` for your FRR configuration. Kubernetes pods use `hostNetwork`, so open `http://<node-ip>:8080`.
+### Kubernetes
+
+One pod per node (FRR plus the agent, `hostNetwork`), configured by the ConfigMap in `deploy/kubernetes/frr-config.yaml`. Edit it first.
+
+```bash
+kubectl create namespace frr
+kubectl apply -n frr -f deploy/kubernetes/
+```
+
+Open `http://<node-ip>:8080`. For a token: `kubectl -n frr create secret generic frr-control-plane --from-literal=token=...`.
+
+### Zarf (air-gapped or packaged)
+
+[Zarf](https://zarf.dev) bundles the manifests and both images into one package. Build the image locally (no registry needed), create the package, then deploy it to a cluster that ran `zarf init`:
+
+```bash
+docker build -t ghcr.io/jdmldm1/frr-control-plane:0.1.0 .
+zarf package create . --confirm
+zarf package deploy zarf-package-frr-control-plane-*.tar.zst --set AUTH_TOKEN=... --confirm
+```
 
 ## Try it without FRR
 

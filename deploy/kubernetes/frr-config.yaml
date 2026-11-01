@@ -1,0 +1,26 @@
+# FRR configuration for frr-with-agent.yaml. Edit before applying.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frr-config
+data:
+  daemons: |
+    zebra=yes
+    bgpd=no
+    ospfd=yes
+    ospf6d=no
+    isisd=no
+    ripd=no
+    bfdd=yes
+    staticd=yes
+    vtysh_enable=yes
+    zebra_options="  -A 127.0.0.1 -s 90000000"
+    ospfd_options="  -A 127.0.0.1"
+    bfdd_options="  -A 127.0.0.1"
+    staticd_options="  -A 127.0.0.1"
+  vtysh.conf: |
+    service integrated-vtysh-config
+  frr.conf: |
+    log stdout
+    router ospf
+     network 0.0.0.0/0 area 0

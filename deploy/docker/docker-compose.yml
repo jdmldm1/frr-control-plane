@@ -13,7 +13,7 @@ services:
     restart: unless-stopped
 
   agent:
-    image: ghcr.io/jdmldm1/frr-control-plane:latest
+    image: ghcr.io/jdmldm1/frr-control-plane:0.1.0
     build: ../..
     network_mode: host
     cap_add: [NET_RAW]
