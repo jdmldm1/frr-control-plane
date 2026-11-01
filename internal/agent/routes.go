@@ -27,6 +27,7 @@ type RouteCandidate struct {
 
 type RouteLookup struct {
 	Query      string           `json:"query"`
+	VRF        string           `json:"vrf,omitempty"`
 	Prefix     string           `json:"prefix"`
 	Candidates []RouteCandidate `json:"candidates"`
 }
@@ -92,18 +93,50 @@ func matchPrefix(routes []model.Route, query string) string {
 	return ""
 }
 
-func (s *Store) RouteLookup(query string) (RouteLookup, bool) {
+func (s *Store) routesIn(vrf string) []model.Route {
+	if vrf == "" || vrf == "default" {
+		return s.snap.Routes
+	}
+	var out []model.Route
+	for _, r := range s.snap.VRFRoutes {
+		if r.VRF == vrf {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (s *Store) VRFs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []string{"default"}
+	if s.snap == nil {
+		return out
+	}
+	seen := map[string]bool{}
+	for _, r := range s.snap.VRFRoutes {
+		if !seen[r.VRF] {
+			seen[r.VRF] = true
+			out = append(out, r.VRF)
+		}
+	}
+	sort.Strings(out[1:])
+	return out
+}
+
+func (s *Store) RouteLookup(query, vrf string) (RouteLookup, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.snap == nil {
 		return RouteLookup{}, false
 	}
-	prefix := matchPrefix(s.snap.Routes, query)
-	entries, winner := entriesFor(s.snap.Routes, prefix)
+	routes := s.routesIn(vrf)
+	prefix := matchPrefix(routes, query)
+	entries, winner := entriesFor(routes, prefix)
 	if len(entries) == 0 {
 		return RouteLookup{}, false
 	}
-	lookup := RouteLookup{Query: query, Prefix: prefix}
+	lookup := RouteLookup{Query: query, Prefix: prefix, VRF: vrf}
 	for _, r := range entries {
 		lookup.Candidates = append(lookup.Candidates, RouteCandidate{Protocol: r.Protocol, Distance: r.Distance, Metric: r.Metric,
 			Selected: r.Selected, NextHops: s.hopViews(r), Verdict: verdict(r, winner, len(entries) == 1)})
@@ -111,18 +144,19 @@ func (s *Store) RouteLookup(query string) (RouteLookup, bool) {
 	return lookup, true
 }
 
-func (s *Store) RoutePrefixes() []RouteSummary {
+func (s *Store) RoutePrefixes(vrf string) []RouteSummary {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []RouteSummary{}
 	if s.snap == nil {
 		return out
 	}
+	routes := s.routesIn(vrf)
 	count := map[string]int{}
-	for _, r := range s.snap.Routes {
+	for _, r := range routes {
 		count[r.Prefix]++
 	}
-	for _, r := range s.snap.Routes {
+	for _, r := range routes {
 		if r.Selected {
 			out = append(out, RouteSummary{Prefix: r.Prefix, Protocol: r.Protocol, NextHops: len(hops(r)), Candidates: count[r.Prefix]})
 		}

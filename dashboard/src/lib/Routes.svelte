@@ -1,14 +1,19 @@
 <script>
-  import { onMount } from 'svelte';
   import { app, api, select } from './state.svelte.js';
 
   let prefixes = $state([]);
+  let vrfs = $state(['default']);
+  let vrf = $state('default');
   let result = $state(null);
   let missing = $state('');
   let input = $state(app.routeQuery);
 
-  onMount(() => {
-    const load = () => api('/api/v1/routes').then((p) => (prefixes = p)).catch(() => {});
+  $effect(() => {
+    const table = vrf;
+    const load = () => {
+      api('/api/v1/vrfs').then((v) => (vrfs = v)).catch(() => {});
+      api(`/api/v1/routes?vrf=${encodeURIComponent(table)}`).then((p) => (prefixes = p)).catch(() => {});
+    };
     load();
     const timer = setInterval(load, 5000);
     return () => clearInterval(timer);
@@ -16,13 +21,14 @@
 
   $effect(() => {
     const query = app.routeQuery.trim();
+    const table = vrf;
     input = app.routeQuery;
     missing = '';
     if (!query) {
       result = null;
       return;
     }
-    api(`/api/v1/routes/lookup?q=${encodeURIComponent(query)}`)
+    api(`/api/v1/routes/lookup?q=${encodeURIComponent(query)}&vrf=${encodeURIComponent(table)}`)
       .then((r) => (result = r))
       .catch(() => {
         result = null;
@@ -38,6 +44,9 @@
 
 <div class="wrap">
   <form onsubmit={submit}>
+    {#if vrfs.length > 1}
+      <select bind:value={vrf} aria-label="VRF">{#each vrfs as v}<option>{v}</option>{/each}</select>
+    {/if}
     <input list="prefixes" bind:value={input} placeholder="address or prefix, e.g. 10.255.0.3 or fd00:255::/64" />
     <datalist id="prefixes">{#each prefixes as p}<option value={p.prefix}></option>{/each}</datalist>
     <button>explore</button>

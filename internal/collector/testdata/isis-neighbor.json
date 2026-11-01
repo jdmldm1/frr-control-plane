@@ -1,0 +1,21 @@
+{
+  "areas":[
+    {
+      "area":"CORE",
+      "circuits":[
+        {
+          "circuit":0
+        },
+        {
+          "circuit":0,
+          "adj":"b32bfbfc5979",
+          "interface":"eth0",
+          "level":2,
+          "state":"Up",
+          "expires-in":"28s",
+          "snpa":"2020.2020.2020"
+        }
+      ]
+    }
+  ]
+}

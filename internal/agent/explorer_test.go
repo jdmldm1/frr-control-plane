@@ -11,7 +11,7 @@ func TestRouteLookupExplainsTheWinner(t *testing.T) {
 	s.Ingest(labSnapshotA(time.Now()))
 
 	for _, query := range []string{"10.255.0.3", "10.255.0.3/32"} {
-		lookup, ok := s.RouteLookup(query)
+		lookup, ok := s.RouteLookup(query, "")
 		if !ok || lookup.Prefix != "10.255.0.3/32" || len(lookup.Candidates) != 2 {
 			t.Fatalf("lookup %q = %+v, %v", query, lookup, ok)
 		}
@@ -26,15 +26,15 @@ func TestRouteLookupExplainsTheWinner(t *testing.T) {
 			t.Fatalf("next hop not resolved to a router: %+v", best.NextHops[0])
 		}
 	}
-	if _, ok := s.RouteLookup("192.0.2.1"); ok {
+	if _, ok := s.RouteLookup("192.0.2.1", ""); ok {
 		t.Fatal("unrouted address should not match")
 	}
 	var found bool
-	for _, p := range s.RoutePrefixes() {
+	for _, p := range s.RoutePrefixes("") {
 		found = found || p.Prefix == "10.255.0.3/32" && p.Candidates == 2 && p.NextHops == 2
 	}
 	if !found {
-		t.Fatalf("prefix list = %+v", s.RoutePrefixes())
+		t.Fatalf("prefix list = %+v", s.RoutePrefixes(""))
 	}
 }
 

@@ -23,12 +23,25 @@ export const app = $state({
   compare: null,
   palette: false,
   help: false,
+  menu: false,
+  sheet: false,
+  locked: false,
 });
 
 const MAX_EVENTS = 500;
 
-export async function api(path, opts) {
-  const res = await fetch(path, opts);
+const TOKEN_KEY = 'frr-token';
+const token = () => localStorage.getItem(TOKEN_KEY) ?? '';
+
+export function unlock(value) {
+  localStorage.setItem(TOKEN_KEY, value.trim());
+  location.reload();
+}
+
+export async function api(path, opts = {}) {
+  const headers = token() ? { ...opts.headers, Authorization: `Bearer ${token()}` } : opts.headers;
+  const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401) app.locked = true;
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.json();
 }
@@ -37,12 +50,12 @@ export function connect() {
   api('/api/v1/events?limit=200').then((ev) => (app.events = ev)).catch(() => {});
   let es;
   const open = () => {
-    es = new EventSource('/api/v1/stream');
+    es = new EventSource(token() ? `/api/v1/stream?token=${encodeURIComponent(token())}` : '/api/v1/stream');
     es.onopen = () => (app.connected = true);
     es.onerror = () => {
       app.connected = false;
       es.close();
-      setTimeout(open, 2000);
+      if (!app.locked) setTimeout(open, 2000);
     };
     es.onmessage = (m) => {
       const msg = JSON.parse(m.data);
@@ -82,6 +95,7 @@ export async function refreshPath() {
 
 export function select(type, id) {
   app.selected = id ? { type, id } : null;
+  app.sheet = Boolean(id);
 }
 
 export const isV6Link = (l) => /6$/.test(l.protocol);

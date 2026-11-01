@@ -24,8 +24,13 @@ type Snapshot struct {
 	BFDPeers       []BFDPeer        `json:"bfdPeers,omitempty"`
 	OSPF6Neighbors []OSPF6Neighbor  `json:"ospf6Neighbors,omitempty"`
 
-	OSPF6Prefixes []OSPF6Prefix `json:"ospf6Prefixes,omitempty"`
-	Probes        []Probe       `json:"probes,omitempty"`
+	OSPF6Prefixes []OSPF6Prefix  `json:"ospf6Prefixes,omitempty"`
+	ISISNeighbors []ISISNeighbor `json:"isisNeighbors,omitempty"`
+	ISISRouters   []ISISRouter   `json:"isisRouters,omitempty"`
+	RIPSources    []RIPSource    `json:"ripSources,omitempty"`
+	VRFRoutes     []Route        `json:"vrfRoutes,omitempty"`
+	Version       string         `json:"version,omitempty"`
+	Probes        []Probe        `json:"probes,omitempty"`
 
 	Config string   `json:"config,omitempty"`
 	Errors []string `json:"errors,omitempty"`
@@ -52,6 +57,7 @@ type Route struct {
 	Distance int    `json:"distance"`
 	Metric   int    `json:"metric"`
 
+	VRF       string    `json:"vrf,omitempty"`
 	NextHop   string    `json:"nextHop,omitempty"`
 	Interface string    `json:"interface,omitempty"`
 	Connected bool      `json:"connected,omitempty"`
@@ -195,4 +201,25 @@ type TraceFlow struct {
 type OSPF6Prefix struct {
 	Router string `json:"router"`
 	Prefix string `json:"prefix"`
+}
+
+type ISISNeighbor struct {
+	System    string `json:"system"`
+	State     string `json:"state"`
+	Interface string `json:"interface"`
+	Level     int    `json:"level"`
+	Address   string `json:"address,omitempty"`
+}
+
+func (n ISISNeighbor) Up() bool { return n.State == "Up" }
+
+type ISISRouter struct {
+	Hostname  string   `json:"hostname"`
+	RouterID  string   `json:"routerId,omitempty"`
+	Neighbors []string `json:"neighbors,omitempty"`
+	Metrics   []int    `json:"metrics,omitempty"`
+}
+
+type RIPSource struct {
+	Address string `json:"address"`
 }

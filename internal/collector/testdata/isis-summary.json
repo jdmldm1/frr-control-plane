@@ -1,0 +1,38 @@
+{
+  "vrf":"default",
+  "process-id":33,
+  "system-id":"0000.0000.0001",
+  "up-time":"00:00:18",
+  "number-areas":1,
+  "areas":[
+    {
+      "area":"CORE",
+      "net":"49.0001.0000.0000.0001.00",
+      "tx-pdu-type":{
+        "p2p-iih":9,
+        "l2-lsp":1,
+        "l2-csnp":2,
+        "l2-psnp":2,
+        "lsp-rxmt":0
+      },
+      "rx-pdu-type":{
+        "p2p-iih":17,
+        "l2-lsp":2,
+        "l2-csnp":4,
+        "l2-psnp":4
+      },
+      "levels":[
+        {
+          "id":2,
+          "lsp0-regenerated":1,
+          "lsp-purged":0,
+          "spf":"no pending",
+          "minimum-interval":1,
+          "last-run-elapsed":"00:00:17",
+          "last-run-duration-usec":123,
+          "last-run-count":1
+        }
+      ]
+    }
+  ]
+}

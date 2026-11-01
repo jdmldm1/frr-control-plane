@@ -29,6 +29,7 @@ type view struct {
 	lo6     map[string]string
 	routers map[string]*router
 	addr    map[string]string
+	isis    map[string]string
 	probes  map[string]model.Probe
 	bfd     map[string]model.BFDPeer
 	links   map[string]LinkView
@@ -36,7 +37,7 @@ type view struct {
 
 func newView(s *Store) *view {
 	v := &view{s: s, snap: s.snap, selfRID: s.snap.RouterID, lo6: map[string]string{}, routers: map[string]*router{},
-		addr: map[string]string{}, probes: map[string]model.Probe{}, bfd: map[string]model.BFDPeer{}, links: map[string]LinkView{}}
+		addr: map[string]string{}, isis: map[string]string{}, probes: map[string]model.Probe{}, bfd: map[string]model.BFDPeer{}, links: map[string]LinkView{}}
 	if v.selfRID == "" {
 		v.selfRID = "self"
 	}
@@ -155,6 +156,8 @@ func (v *view) discover() {
 	v.discoverOSPF()
 	v.discoverBGP()
 	v.discoverOSPF6()
+	v.discoverISIS()
+	v.discoverRIP()
 	v.discoverBGPLoopbacks()
 	v.discoverStatic()
 	v.discoverHostRoutes()
@@ -185,6 +188,30 @@ func (v *view) discoverOSPF() {
 	for _, n := range v.snap.OSPFNeighbors {
 		v.router(n.RouterID, "ospf", "")
 		v.addr[n.Address] = n.RouterID
+	}
+}
+
+func (v *view) discoverISIS() {
+	for _, r := range v.snap.ISISRouters {
+		if r.RouterID == "" {
+			continue
+		}
+		v.isis[r.Hostname] = r.RouterID
+		v.router(r.RouterID, "isis", r.Hostname)
+	}
+	for _, n := range v.snap.ISISNeighbors {
+		if rid := v.isis[n.System]; rid != "" && n.Address != "" {
+			v.addr[n.Address] = rid
+		}
+	}
+}
+
+func (v *view) discoverRIP() {
+	for _, s := range v.snap.RIPSources {
+		if v.addr[s.Address] == "" {
+			v.addr[s.Address] = s.Address
+		}
+		v.router(v.addr[s.Address], "rip", "")
 	}
 }
 

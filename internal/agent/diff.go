@@ -21,6 +21,9 @@ func neighborSessions(snap *model.Snapshot) []session {
 	for _, n := range snap.OSPF6Neighbors {
 		out = append(out, session{"ospf6/" + n.RouterID, "OSPFv3 neighbor " + n.RouterID, n.State, n.Full()})
 	}
+	for _, n := range snap.ISISNeighbors {
+		out = append(out, session{"isis/" + n.System, "IS-IS neighbor " + n.System, n.State, n.Up()})
+	}
 	for _, p := range snap.BGPPeers {
 		out = append(out, session{"bgp/" + p.Address, "BGP peer " + p.Address, p.State, p.Established()})
 	}

@@ -147,6 +147,9 @@ func (v *view) countNeighbors(nv *NodeView) {
 	for _, n := range v.snap.OSPF6Neighbors {
 		count(n.Full())
 	}
+	for _, n := range v.snap.ISISNeighbors {
+		count(n.Up())
+	}
 	for _, p := range v.snap.BGPPeers {
 		count(p.Established())
 	}

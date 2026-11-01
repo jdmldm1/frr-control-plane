@@ -21,10 +21,10 @@ import (
 const traceMaxHops = 12
 
 type options struct {
-	node, addr, static, vtysh, sysfs, historyDB, webhook, alertSeverity string
-	interval, retention, replayRetention                                time.Duration
-	echoPort, slowEvery                                                 int
-	once, simulate, chaos, oneWay                                       bool
+	node, addr, static, vtysh, vtySocket, authToken, sysfs, historyDB, webhook, alertSeverity string
+	interval, retention, replayRetention                                                      time.Duration
+	echoPort, slowEvery                                                                       int
+	once, simulate, chaos, oneWay                                                             bool
 }
 
 func parseFlags() (options, agent.Config) {
@@ -34,7 +34,9 @@ func parseFlags() (options, agent.Config) {
 	flag.StringVar(&o.node, "node", env("NODE_NAME", hostname), "fallback name until FRR reports its hostname")
 	flag.StringVar(&o.addr, "addr", env("LISTEN_ADDR", ":8080"), "dashboard and API listen address")
 	flag.StringVar(&o.static, "static", env("DASHBOARD_DIR", "dashboard/dist"), "dashboard build directory; empty serves the API only")
-	flag.StringVar(&o.vtysh, "vtysh", env("VTYSH", "vtysh"), "path to vtysh")
+	flag.StringVar(&o.vtysh, "vtysh", env("VTYSH", "vtysh"), "vtysh command, or a wrapper such as \"docker exec frr vtysh\" or \"kubectl exec -n frr pod/frr -c frr -- vtysh\"")
+	flag.StringVar(&o.vtySocket, "vty-socket", env("VTY_SOCKET", ""), "directory holding FRR vty sockets (shared volume); empty uses vtysh default")
+	flag.StringVar(&o.authToken, "auth-token", env("AUTH_TOKEN", ""), "require this bearer token (or ?token=) on every request; empty disables")
 	flag.StringVar(&o.sysfs, "sysfs", env("SYSFS_NET", "/sys/class/net"), "sysfs net directory for interface counters; empty disables")
 	flag.StringVar(&o.historyDB, "history-db", env("HISTORY_DB", ""), "SQLite file for persistent history; empty keeps it in memory")
 	flag.StringVar(&o.webhook, "alert-webhook", env("ALERT_WEBHOOK", ""), "Slack-compatible webhook for alerts; empty disables")
@@ -67,7 +69,7 @@ func main() {
 	defer stop()
 
 	frr := &collector.Collector{
-		Node: o.node, Runner: collector.VtyshRunner{Path: o.vtysh}, Interval: o.interval, SysfsRoot: o.sysfs, SlowEvery: o.slowEvery,
+		Node: o.node, Runner: collector.NewVtyshRunner(o.vtysh, o.vtySocket), Interval: o.interval, SysfsRoot: o.sysfs, SlowEvery: o.slowEvery,
 		Prober: collector.Prober{Port: o.echoPort, Count: 5, Spacing: 20 * time.Millisecond, Timeout: time.Second, NoOneWay: !o.oneWay},
 	}
 	if o.once {
@@ -89,7 +91,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("/", agent.Handler(store, staticFiles(o.static)))
+	mux.Handle("/", requireToken(o.authToken, agent.Handler(store, staticFiles(o.static))))
 	if o.simulate {
 		simulate(ctx, store, mux, o)
 	} else {

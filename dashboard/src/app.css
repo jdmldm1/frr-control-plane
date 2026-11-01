@@ -190,3 +190,19 @@ tr.click:hover {
   border-color: var(--accent);
   color: var(--text);
 }
+
+@media (max-width: 800px) {
+  table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .kv {
+    grid-template-columns: 96px 1fr;
+  }
+  button,
+  select,
+  input {
+    min-height: 34px;
+  }
+}

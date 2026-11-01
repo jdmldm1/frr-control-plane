@@ -85,6 +85,7 @@ type LinkView struct {
 
 type Topology struct {
 	Self        string     `json:"self"`
+	FRRVersion  string     `json:"frrVersion,omitempty"`
 	GeneratedAt time.Time  `json:"generatedAt"`
 	Nodes       []NodeView `json:"nodes"`
 	Links       []LinkView `json:"links"`

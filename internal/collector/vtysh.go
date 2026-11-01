@@ -13,20 +13,33 @@ type Runner interface {
 	Run(ctx context.Context, command string) ([]byte, error)
 }
 
+// VtyshRunner runs vtysh through Command, which can be a plain "vtysh" or any
+// wrapper that ends up executing it, e.g. "docker exec frr vtysh".
 type VtyshRunner struct {
-	Path string
+	Command []string
+}
+
+func NewVtyshRunner(command, socketDir string) VtyshRunner {
+	argv := strings.Fields(command)
+	if len(argv) == 0 {
+		argv = []string{"vtysh"}
+	}
+	if socketDir != "" {
+		argv = append(argv, "--vty_socket", socketDir)
+	}
+	return VtyshRunner{Command: argv}
 }
 
 func (r VtyshRunner) Run(ctx context.Context, command string) ([]byte, error) {
-	path := r.Path
-	if path == "" {
-		path = "vtysh"
+	argv := r.Command
+	if len(argv) == 0 {
+		argv = []string{"vtysh"}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, path, "-c", command).Output()
+	out, err := exec.CommandContext(ctx, argv[0], append(argv[1:], "-c", command)...).Output()
 	if err != nil {
-		return nil, fmt.Errorf("vtysh -c %q: %w", command, err)
+		return nil, fmt.Errorf("%s -c %q: %w", strings.Join(argv, " "), command, err)
 	}
 	return out, nil
 }

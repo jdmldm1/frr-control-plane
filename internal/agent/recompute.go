@@ -18,6 +18,7 @@ func (s *Store) recomputeLocked(now time.Time) {
 	s.rememberRouters(v, now)
 	v.localLinks()
 	v.lsdbLinks()
+	v.isisLinks()
 	v.routeLinks()
 	s.mergeLinks(v, now)
 
@@ -212,7 +213,7 @@ func (s *Store) publish(now time.Time, nodes []NodeView, links []LinkView, nodeR
 	if s.kernelTimed {
 		timing = "kernel"
 	}
-	s.topo = Topology{Self: s.self, GeneratedAt: now.UTC(), Nodes: nodes, Links: links, Config: s.cfg,
+	s.topo = Topology{Self: s.self, FRRVersion: s.snap.Version, GeneratedAt: now.UTC(), Nodes: nodes, Links: links, Config: s.cfg,
 		LastConvergenceMs: s.conv.lastMs, ConvergenceTiming: timing, OpenIncidents: s.openIncidents()}
 	topo := s.topo
 	s.broadcastLocked(StreamMessage{Type: "topology", Topology: &topo})

@@ -51,9 +51,10 @@ func (v *view) advertisedCost(rid, ifAddr string) float64 {
 	return 0
 }
 
+// A peer that has never answered runs no agent, so silence is not evidence of loss.
 func (v *view) probeFor(a adjacency) (model.Probe, bool) {
 	if p, ok := v.probes[a.peerAddr]; ok {
-		return p, true
+		return p, p.Received > 0 || v.s.answered[a.peerAddr]
 	}
 	for addr, p := range v.probes {
 		if p.Kind != "link" || v.addr[addr] != a.peerRID {
@@ -151,6 +152,8 @@ func (v *view) addLocal(a adjacency) {
 func (v *view) localLinks() {
 	v.ospfAdjacencies()
 	v.ospf6Adjacencies()
+	v.isisAdjacencies()
+	v.ripAdjacencies()
 	v.bgpAdjacencies()
 	v.staticAdjacencies()
 }
@@ -179,6 +182,40 @@ func (v *view) ospf6Adjacencies() {
 		}
 		v.addLocal(adjacency{peerAddr: peerAddr, peerRID: n.RouterID, proto: "ospf6", up: n.Full(), reason: reason,
 			cost: v.interfaceCost(n.Interface), uptime: n.UptimeSec, ifname: n.Interface, bfd: v.bfdFor("", n.Interface)})
+	}
+}
+
+func (v *view) isisAdjacencies() {
+	for _, n := range v.snap.ISISNeighbors {
+		if n.Address == "" {
+			continue
+		}
+		reason := ""
+		if !n.Up() {
+			reason = "IS-IS adjacency " + n.State
+		}
+		v.addLocal(adjacency{peerAddr: n.Address, peerRID: v.isis[n.System], proto: "isis", up: n.Up(), reason: reason,
+			cost: v.isisCost(n.System), ifname: n.Interface, bfd: v.bfdFor(n.Address, "")})
+	}
+}
+
+func (v *view) isisCost(neighbor string) float64 {
+	for _, r := range v.snap.ISISRouters {
+		if r.RouterID != v.selfRID {
+			continue
+		}
+		for i, name := range r.Neighbors {
+			if name == neighbor && r.Metrics[i] > 0 {
+				return float64(r.Metrics[i])
+			}
+		}
+	}
+	return defaultOSPFCost
+}
+
+func (v *view) ripAdjacencies() {
+	for _, s := range v.snap.RIPSources {
+		v.addLocal(adjacency{peerAddr: s.Address, proto: "rip", up: true, cost: 1, bfd: v.bfdFor(s.Address, "")})
 	}
 }
 
@@ -268,6 +305,20 @@ func (v *view) lsdbLinks() {
 			if l.Type == "p2p" {
 				remote(lsa.RouterID, l.ID, float64(l.Metric))
 			}
+		}
+	}
+}
+
+func (v *view) isisLinks() {
+	for _, r := range v.snap.ISISRouters {
+		for i, name := range r.Neighbors {
+			a, b := r.RouterID, v.isis[name]
+			if a == "" || b == "" || a == b || a == v.selfRID || b == v.selfRID {
+				continue
+			}
+			src, dst := v.name(a), v.name(b)
+			v.add(LinkView{ID: linkID(src, dst, "isis"), Source: src, Target: dst, Protocol: "isis", Seen: SeenLSDB,
+				State: StateUp, Cost: float64(r.Metrics[i])})
 		}
 	}
 }

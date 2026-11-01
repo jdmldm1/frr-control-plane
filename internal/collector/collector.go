@@ -72,8 +72,13 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 	}
 
 	s.Interfaces = fetch(cmds, "show interface json", ParseInterfaces)
-	for _, cmd := range []string{"show ip route json", "show ipv6 route json"} {
-		s.Routes = append(s.Routes, fetch(cmds, cmd, ParseRoutes)...)
+	var routes []model.Route
+	for _, family := range []string{"ip", "ipv6"} {
+		routes = append(routes, c.routes(cmds, family)...)
+	}
+	s.Routes, s.VRFRoutes = SplitVRFs(routes)
+	if out, err := c.Runner.Run(ctx, "show version"); err == nil {
+		s.Version = ParseVersion(out)
 	}
 	if c.SysfsRoot != "" {
 		c.fillSysfsCounters(s.Interfaces)
@@ -92,6 +97,12 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 	if running["bgpd"] {
 		s.BGPPeers = fetch(cmds, "show bgp summary json", ParseBGPSummary)
 	}
+	if running["isisd"] {
+		s.ISISNeighbors = fetch(cmds, "show isis neighbor detail json", ParseISISNeighbors)
+	}
+	if running["ripd"] {
+		s.RIPSources = ParseRIPSources(cmds.raw("show ip rip status"))
+	}
 	if running["bfdd"] {
 		s.BFDPeers = fetch(cmds, "show bfd peers json", ParseBFDPeers)
 	}
@@ -101,6 +112,14 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 	s.Errors = append(cmds.errors, c.slow.errors...)
 	s.Probes = c.probe(ctx, &s, remote)
 	return s
+}
+
+func (c *Collector) routes(cmds *commands, family string) []model.Route {
+	out, err := c.Runner.Run(cmds.ctx, "show "+family+" route vrf all json")
+	if err != nil {
+		out = cmds.raw("show " + family + " route json")
+	}
+	return parse(cmds, out, ParseRoutes)
 }
 
 func (c *Collector) refreshSlow(ctx context.Context, s *model.Snapshot, running map[string]bool) {
@@ -122,7 +141,7 @@ func (c *Collector) applySlow(s *model.Snapshot) {
 		s.BGPPeers[i].RouterID, s.BGPPeers[i].Hostname = identity.RouterID, identity.Hostname
 	}
 	s.OSPFRouters, s.OSPFNetworks, s.OSPFLSACount = sl.ospfRouters, sl.ospfNetworks, sl.ospfLSAs
-	s.OSPF6Prefixes, s.BGPRoutes = sl.ospf6Prefixes, sl.bgpRoutes
+	s.OSPF6Prefixes, s.BGPRoutes, s.ISISRouters = sl.ospf6Prefixes, sl.bgpRoutes, sl.isisRouters
 	s.RouterID = sl.routerID
 	if s.RouterID == "" {
 		s.RouterID = loopbackAddress(s.Interfaces, false)
@@ -160,6 +179,12 @@ func linkNeighborAddresses(s *model.Snapshot) []string {
 	}
 	for _, p := range s.BGPPeers {
 		addrs[p.Address] = true
+	}
+	for _, n := range s.ISISNeighbors {
+		addrs[n.Address] = true
+	}
+	for _, r := range s.RIPSources {
+		addrs[r.Address] = true
 	}
 	for _, r := range s.Routes {
 		if r.Protocol != "static" {

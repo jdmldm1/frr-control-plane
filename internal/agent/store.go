@@ -32,6 +32,7 @@ type Store struct {
 	topo      Topology
 	links     map[string]*linkState
 	known     map[string]*knownRouter
+	answered  map[string]bool
 	addrNames map[string]string
 	targets   []model.ProbeTarget
 	byCost    *graph.Digraph
@@ -66,7 +67,7 @@ type Store struct {
 func NewStore(cfg Config, self string) *Store {
 	return &Store{
 		cfg: cfg, self: self, now: time.Now,
-		links: map[string]*linkState{}, known: map[string]*knownRouter{},
+		links: map[string]*linkState{}, known: map[string]*knownRouter{}, answered: map[string]bool{},
 		byCost: graph.New(), byLatency: graph.New(),
 		nodeHist: map[string]*ring[NodeSample]{}, linkHist: map[string]*ring[LinkSample]{},
 		frames:     newRing[Topology](cfg.HistorySize),
@@ -121,6 +122,11 @@ func (s *Store) Ingest(snap model.Snapshot) {
 		s.trackConfig(snap.Config, now)
 		s.diffSnapshots(s.snap, &snap)
 		s.txBps, s.rxBps = rates(s.snap, &snap)
+	}
+	for _, p := range snap.Probes {
+		if p.Received > 0 {
+			s.answered[p.Address] = true
+		}
 	}
 	s.snap, s.received = &snap, now
 	s.recomputeLocked(now)

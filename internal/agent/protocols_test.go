@@ -1,0 +1,96 @@
+package agent
+
+import (
+	"testing"
+	"time"
+
+	"frr-control-plane/internal/model"
+)
+
+func isisSnapshot(probes []model.Probe) model.Snapshot {
+	return model.Snapshot{
+		Node: "isis1", Timestamp: time.Now(), RouterID: "10.9.0.1", Hostname: "isis1",
+		Daemons: []string{"isisd", "ripd", "zebra"},
+		Interfaces: []model.Interface{
+			{Name: "eth0", Up: true, Addresses: []string{"172.21.0.2/16"}},
+			{Name: "lo", Up: true, Addresses: []string{"10.9.0.1/32"}},
+		},
+		ISISNeighbors: []model.ISISNeighbor{{System: "isis2", State: "Up", Interface: "eth0", Level: 2, Address: "172.21.0.3"}},
+		ISISRouters: []model.ISISRouter{
+			{Hostname: "isis1", RouterID: "10.9.0.1", Neighbors: []string{"isis2"}, Metrics: []int{20}},
+			{Hostname: "isis2", RouterID: "10.9.0.2", Neighbors: []string{"isis1", "isis3"}, Metrics: []int{20, 5}},
+			{Hostname: "isis3", RouterID: "10.9.0.3", Neighbors: []string{"isis2"}, Metrics: []int{5}},
+		},
+		RIPSources: []model.RIPSource{{Address: "172.21.0.9"}},
+		Probes:     probes,
+	}
+}
+
+func findLink(t Topology, id string) (LinkView, bool) {
+	for _, l := range t.Links {
+		if l.ID == id {
+			return l, true
+		}
+	}
+	return LinkView{}, false
+}
+
+func TestISISAndRIPLinks(t *testing.T) {
+	s := NewStore(DefaultConfig(), "isis1")
+	s.Ingest(isisSnapshot(nil))
+	topo := s.Topology()
+
+	local, ok := findLink(topo, "isis1>isis2:isis")
+	if !ok || local.Seen != SeenLocal || local.State != StateUp || local.Cost != 20 || local.Interface != "eth0" {
+		t.Fatalf("local isis link = %+v ok=%v", local, ok)
+	}
+	remote, ok := findLink(topo, "isis2>isis3:isis")
+	if !ok || remote.Seen != SeenLSDB || remote.Cost != 5 {
+		t.Fatalf("lsdb isis link = %+v ok=%v", remote, ok)
+	}
+	if rip, ok := findLink(topo, "isis1>172.21.0.9:rip"); !ok || rip.Seen != SeenLocal || rip.State != StateUp {
+		t.Fatalf("rip link = %+v ok=%v", rip, ok)
+	}
+	if len(topo.Nodes) != 4 {
+		t.Fatalf("nodes = %d, want self + isis2 + isis3 + rip peer", len(topo.Nodes))
+	}
+}
+
+func TestSilentPeerIsNotLoss(t *testing.T) {
+	silent := []model.Probe{{Address: "172.21.0.3", Kind: "link", Sent: 5, LossPct: 100}}
+	s := NewStore(DefaultConfig(), "isis1")
+	s.Ingest(isisSnapshot(silent))
+	link, _ := findLink(s.Topology(), "isis1>isis2:isis")
+	if link.State != StateUp || link.LossPct != nil {
+		t.Fatalf("a peer that never answered must stay unmeasured: %+v", link)
+	}
+
+	answered := []model.Probe{{Address: "172.21.0.3", Kind: "link", Sent: 5, Received: 5, LatencyMs: 1}}
+	s.Ingest(isisSnapshot(answered))
+	s.Ingest(isisSnapshot(silent))
+	link, _ = findLink(s.Topology(), "isis1>isis2:isis")
+	if link.LossPct == nil || *link.LossPct != 100 || link.State != StateDown {
+		t.Fatalf("a peer that went silent after answering is loss: %+v", link)
+	}
+}
+
+func TestVRFRouteLookup(t *testing.T) {
+	s := NewStore(DefaultConfig(), "isis1")
+	snap := isisSnapshot(nil)
+	snap.Routes = []model.Route{{Prefix: "10.1.0.0/24", Protocol: "isis", Selected: true, Distance: 115}}
+	snap.VRFRoutes = []model.Route{{VRF: "red", Prefix: "192.168.99.0/24", Protocol: "static", Selected: true, Distance: 1}}
+	s.Ingest(snap)
+
+	if got := s.VRFs(); len(got) != 2 || got[0] != "default" || got[1] != "red" {
+		t.Fatalf("vrfs = %v", got)
+	}
+	if _, ok := s.RouteLookup("192.168.99.7", ""); ok {
+		t.Fatal("a VRF route must not leak into the default table")
+	}
+	if l, ok := s.RouteLookup("192.168.99.7", "red"); !ok || l.Prefix != "192.168.99.0/24" || l.VRF != "red" {
+		t.Fatalf("red lookup = %+v ok=%v", l, ok)
+	}
+	if p := s.RoutePrefixes("red"); len(p) != 1 || p[0].Prefix != "192.168.99.0/24" {
+		t.Fatalf("red prefixes = %+v", p)
+	}
+}
