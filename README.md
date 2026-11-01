@@ -26,9 +26,9 @@ go run ./cmd/agent -simulate -node frr-nyc
 Run FRR with a volume on its socket directory, then the agent in FRR's network namespace with the same volume:
 
 ```bash
-docker run -d --name frr --privileged -v frr-run:/var/run/frr   -v ./daemons:/etc/frr/daemons -v ./frr.conf:/etc/frr/frr.conf   quay.io/frrouting/frr:10.2.1
+docker run -d --name frr --privileged -v frr-run:/var/run/frr \n  -v ./daemons:/etc/frr/daemons -v ./frr.conf:/etc/frr/frr.conf \n  quay.io/frrouting/frr:10.2.1
 
-docker run -d --name frr-agent --network container:frr   -v frr-run:/var/run/frr -e VTY_SOCKET=/var/run/frr   frr-control-plane
+docker run -d --name frr-agent --network container:frr \n  -v frr-run:/var/run/frr -e VTY_SOCKET=/var/run/frr \n  frr-control-plane
 ```
 
 Or both at once: `docker compose -f deploy/docker/docker-compose.yml up -d`.
@@ -44,9 +44,9 @@ agent -vtysh "docker exec frr vtysh"
 Same commands with `podman`:
 
 ```bash
-podman run -d --name frr --privileged -v frr-run:/var/run/frr   -v ./daemons:/etc/frr/daemons -v ./frr.conf:/etc/frr/frr.conf   quay.io/frrouting/frr:10.2.1
+podman run -d --name frr --privileged -v frr-run:/var/run/frr \n  -v ./daemons:/etc/frr/daemons -v ./frr.conf:/etc/frr/frr.conf \n  quay.io/frrouting/frr:10.2.1
 
-podman run -d --name frr-agent --network container:frr   -v frr-run:/var/run/frr -e VTY_SOCKET=/var/run/frr   frr-control-plane
+podman run -d --name frr-agent --network container:frr \n  -v frr-run:/var/run/frr -e VTY_SOCKET=/var/run/frr \n  frr-control-plane
 
 podman compose -f deploy/docker/docker-compose.yml up -d
 agent -vtysh "podman exec frr vtysh"
