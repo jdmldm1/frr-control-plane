@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// ConfigVersion is one distinct running configuration seen on this node.
 type ConfigVersion struct {
 	ID      int64     `json:"id"`
 	Time    time.Time `json:"time"`
@@ -18,7 +17,6 @@ type ConfigVersion struct {
 	Text    string    `json:"text,omitempty"`
 }
 
-// DiffLine is one line of a unified-style diff: Op is " ", "+" or "-".
 type DiffLine struct {
 	Op   string `json:"op"`
 	Text string `json:"text"`
@@ -31,8 +29,6 @@ func configHash(s string) string {
 	return hex.EncodeToString(h[:8])
 }
 
-// trackConfig records a new config version when the running config changes
-// and emits a config-change event (the first version is a silent baseline).
 func (s *Store) trackConfig(text string, now time.Time) {
 	if text == "" {
 		return
@@ -75,7 +71,6 @@ func (s *Store) trackConfig(text string, now time.Time) {
 	}
 }
 
-// ConfigVersions lists versions newest first, without their text.
 func (s *Store) ConfigVersions() []ConfigVersion {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -88,7 +83,6 @@ func (s *Store) ConfigVersions() []ConfigVersion {
 	return out
 }
 
-// ConfigVersion returns one version with its text (id 0 = current).
 func (s *Store) ConfigVersion(id int64) (ConfigVersion, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -106,7 +100,6 @@ func (s *Store) ConfigVersion(id int64) (ConfigVersion, bool) {
 	return ConfigVersion{}, false
 }
 
-// Diff is a line diff (longest common subsequence) from a to b.
 func Diff(a, b string) []DiffLine {
 	x, y := strings.Split(a, "\n"), strings.Split(b, "\n")
 	n, m := len(x), len(y)

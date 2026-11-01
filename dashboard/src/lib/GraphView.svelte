@@ -64,8 +64,6 @@
     { selector: '.dimmed', style: { opacity: 0.25 } },
   ];
 
-  // Traffic animation: links carrying traffic are drawn as marching dashes
-  // whose speed follows throughput (time-based, so it never jumps on updates).
   let raf;
   function animate(now) {
     raf = requestAnimationFrame(animate);
@@ -95,7 +93,6 @@
     };
   });
 
-  // Re-render whenever topology, selection or path changes.
   $effect(() => {
     app.topo;
     app.selected;
@@ -148,7 +145,6 @@
         if (!want.has(el.id())) el.remove();
       });
       cy.elements().removeClass('selected onpath dimmed traced');
-      // Traced paths: one highlighted edge per hop (any protocol between the two nodes).
       for (const pair of tracePairs()) {
         const [a, b] = pair.split('>');
         cy.getElementById(a).addClass('traced');
@@ -164,19 +160,10 @@
       }
     });
 
-    // Re-run layout only when the node set changes.
     const key = nodes.map((n) => n.id).join(',');
     if (key !== layoutKey) {
       layoutKey = key;
-      const geo = nodes.length > 0 && nodes.every((n) => n.position);
-      if (geo) {
-        // Use geographic positions so the graph and map views line up.
-        const pos = Object.fromEntries(nodes.map((n) => [n.id, { x: n.position.lng * 12, y: -n.position.lat * 18 }]));
-        cy.layout({ name: 'preset', positions: (n) => pos[n.id()], fit: true, padding: 60 }).run();
-      } else {
-        cy.layout({ name: 'cose', animate: false, padding: 60, idealEdgeLength: () => 160 }).run();
-      }
-      // Small meshes would otherwise be blown up to fill the whole view.
+      cy.layout({ name: 'cose', animate: false, padding: 60, idealEdgeLength: () => 160 }).run();
       if (cy.zoom() > 1.2) {
         cy.zoom(1.2);
         cy.center();

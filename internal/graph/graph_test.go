@@ -17,7 +17,7 @@ func TestShortestPath(t *testing.T) {
 		!reflect.DeepEqual(p.Edges, []string{"ab", "bc"}) {
 		t.Fatalf("a->c = %+v, %v", p, ok)
 	}
-	// Directed: b cannot reach a except via c.
+
 	p, ok = g.ShortestPath("b", "a")
 	if !ok || !reflect.DeepEqual(p.Nodes, []string{"b", "c", "a"}) {
 		t.Fatalf("b->a = %+v, %v", p, ok)

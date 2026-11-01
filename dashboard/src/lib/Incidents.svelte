@@ -15,7 +15,6 @@
 
   let shown = $derived(incidents.filter((i) => showStartup || i.title !== 'Agent started'));
   const time = (t) => new Date(t).toLocaleString([], { hour12: false, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  // Offset of a step from the incident start, at the precision that matters.
   function offset(inc, t) {
     const ms = new Date(t) - new Date(inc.start);
     return ms < 1000 ? `+${ms} ms` : `+${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
@@ -26,7 +25,6 @@
   }
   async function replay(inc) {
     const start = new Date(inc.start).getTime();
-    // Open a window covering the incident and start 5 s before it.
     if (await startReplay(start - 5000, Date.now() - start + 10 * 60 * 1000)) app.view = 'graph';
   }
   function openSubject(s) {

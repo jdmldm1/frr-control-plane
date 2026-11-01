@@ -1,7 +1,4 @@
 <script>
-  // Tiny inline line chart. values: array of numbers (null = gap). With
-  // times (ms per value), markers ({ t, label }) are drawn as vertical lines,
-  // e.g. config changes, so their effect on the metric is visible.
   let { values = [], times = [], markers = [], color = '#38bdf8', height = 36, label = '', format = (v) => v } = $props();
   const width = 260;
 

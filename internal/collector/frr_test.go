@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// Fixtures are trimmed versions of real FRR 10.x vtysh JSON output.
-
 const ifaceJSON = `{
  "eth1":{"administrativeStatus":"up","operationalStatus":"up","mtu":1500,
    "ipAddresses":[{"address":"10.10.12.1/24","secondary":false}],
@@ -98,7 +96,7 @@ func TestCollectOnlyRunsDetectedDaemons(t *testing.T) {
 		"show ip route json":   routeJSON,
 		"show ipv6 route json": `{}`,
 		"show running-config":  "Building configuration...\n\nCurrent configuration:\n!\nfrr version 10.2.1\nhostname a\n!\n",
-		// bgp commands deliberately absent: they must not be called.
+
 		"show ip ospf neighbor json":         ospfNbrJSON,
 		"show ip ospf interface json":        `{"interfaces":{"eth1":{"cost":10}}}`,
 		"show ip ospf database json":         `{}`,
@@ -122,7 +120,6 @@ func TestCollectOnlyRunsDetectedDaemons(t *testing.T) {
 	}
 }
 
-// The testdata files are real FRR 10.2 output from node B of the kind lab.
 func TestParseLSDBAndBGPNeighbors(t *testing.T) {
 	read := func(name string) []byte {
 		b, err := os.ReadFile("testdata/" + name)
@@ -149,7 +146,6 @@ func TestParseLSDBAndBGPNeighbors(t *testing.T) {
 	}
 }
 
-// Fixtures from the 4-node lab (FRR 10.2): BFD, OSPFv3, ECMP and IPv6 routes.
 func TestParseLabFeatures(t *testing.T) {
 	read := func(name string) []byte {
 		b, err := os.ReadFile("testdata/" + name)

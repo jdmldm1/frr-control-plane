@@ -3,51 +3,43 @@ package agent
 import (
 	"context"
 	"errors"
+	"frr-control-plane/internal/model"
 	"strings"
-
-	"frr-metrics/internal/model"
 )
 
-// Tracer runs a traceroute from this node to dst with several flows.
 type Tracer func(ctx context.Context, dst string, flows int) ([]model.TraceFlow, error)
 
-// TraceResult compares the path traffic really takes with the prediction.
 type TraceResult struct {
 	Dst       string      `json:"dst"`
 	RouterID  string      `json:"routerId"`
-	Predicted []string    `json:"predicted"` // shortest path in this node's view
-	RouteVias []string    `json:"routeVias"` // next hops in the routing table
+	Predicted []string    `json:"predicted"`
+	RouteVias []string    `json:"routeVias"`
 	Flows     []TraceView `json:"flows"`
-	Paths     [][]string  `json:"paths"` // distinct paths the flows took
-	// Matches is true when every flow left through a next hop of the route.
+	Paths     [][]string  `json:"paths"`
+
 	Matches bool `json:"matches"`
 }
 
-// TraceView is a flow with its hops resolved to node names.
 type TraceView struct {
 	SrcPort int  `json:"srcPort"`
 	Reached bool `json:"reached"`
-	// Incomplete flows had a hop that did not answer (routers rate-limit
-	// ICMP), so their path is not compared or counted.
+
 	Incomplete bool       `json:"incomplete,omitempty"`
 	Hops       []TraceHop `json:"hops"`
 	Path       []string   `json:"path"`
 }
 
-// TraceHop is a hop with the node that answered.
 type TraceHop struct {
 	model.TraceHop
 	Node string `json:"node,omitempty"`
 }
 
-// UseTracer enables /api/v1/trace.
 func (s *Store) UseTracer(t Tracer) {
 	s.mu.Lock()
 	s.tracer = t
 	s.mu.Unlock()
 }
 
-// Trace runs a traceroute to the named node and explains the result.
 func (s *Store) Trace(ctx context.Context, dst string, flows int) (TraceResult, error) {
 	s.mu.Lock()
 	tracer := s.tracer
@@ -56,7 +48,7 @@ func (s *Store) Trace(ctx context.Context, dst string, flows int) (TraceResult, 
 		names[a] = n
 	}
 	for _, n := range s.topo.Nodes {
-		names[n.RouterID] = n.ID // the destination answers from its router ID
+		names[n.RouterID] = n.ID
 	}
 	var node *NodeView
 	for i := range s.topo.Nodes {

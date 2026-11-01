@@ -1,6 +1,0 @@
-{
-  "frr-control-plane": { "routerId": "10.255.0.1", "loopback6": "fd00:255::1", "lat": 40.7128, "lng": -74.006 },
-  "frr-worker": { "routerId": "10.255.0.2", "loopback6": "fd00:255::2", "lat": 41.8781, "lng": -87.6298 },
-  "frr-worker2": { "routerId": "10.255.0.3", "loopback6": "fd00:255::3", "lat": 32.7767, "lng": -96.797 },
-  "frr-worker3": { "routerId": "10.255.0.4", "loopback6": "fd00:255::4", "lat": 39.7392, "lng": -104.9903 }
-}

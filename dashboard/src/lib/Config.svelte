@@ -3,8 +3,8 @@
   import { app, api } from './state.svelte.js';
 
   let versions = $state([]);
-  let selected = $state(null); // version id
-  let mode = $state('diff'); // diff | full
+  let selected = $state(null);
+  let mode = $state('diff');
   let lines = $state([]);
   let text = $state('');
 
@@ -27,7 +27,6 @@
     }
   });
 
-  // Unchanged lines far from any change are folded away in the diff.
   let hunks = $derived.by(() => {
     const keep = lines.map((l, i) => lines.slice(Math.max(0, i - 3), i + 4).some((x) => x.op !== ' '));
     const out = [];

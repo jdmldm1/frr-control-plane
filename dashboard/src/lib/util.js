@@ -59,7 +59,6 @@ export function ago(t) {
   return s < 2 ? 'just now' : `${fmtDur(s)} ago`;
 }
 
-// Edge width from throughput: 2px at idle, up to ~10px at 100 Mbps+.
 export function widthFor(bps) {
   if (!bps || bps <= 0) return 2;
   return Math.min(10, 2 + 1.6 * Math.log10(1 + bps / 1e5));
@@ -71,7 +70,6 @@ export function linkLabel(l) {
 
 export const TRACE_COLOR = '#d946ef';
 
-// Animation speed (px/s) of the traffic dashes for a throughput.
 export function flowSpeed(bps) {
   return 12 + 22 * Math.log10(1 + bps / 1e5);
 }

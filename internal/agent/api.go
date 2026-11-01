@@ -3,230 +3,189 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
-
-	"frr-metrics/internal/model"
 )
 
-// Handler returns this node's HTTP API. If static is non-nil it also serves the
-// dashboard build, falling back to index.html for client-side routes.
+var errNotFound = errors.New("not found")
+
 func Handler(s *Store, static fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+	mux.HandleFunc("GET /api/v1/stream", func(w http.ResponseWriter, r *http.Request) { stream(s, w, r) })
 
-	// Live positions: a GPS feed (or scripts/mover) pushes node positions here.
-	mux.HandleFunc("POST /api/v1/positions", func(w http.ResponseWriter, r *http.Request) {
-		var p map[string]model.Position
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&p); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		s.SetPositions(p)
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("GET /api/v1/positions", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, s.Positions())
-	})
+	get := func(pattern string, fn func(*http.Request) (any, error)) {
+		mux.HandleFunc("GET "+pattern, func(w http.ResponseWriter, r *http.Request) {
+			body, err := fn(r)
+			switch {
+			case errors.Is(err, errNotFound):
+				http.NotFound(w, r)
+			case err != nil:
+				http.Error(w, err.Error(), http.StatusBadRequest)
+			default:
+				w.Header().Set("Content-Type", "application/json")
+				json.NewEncoder(w).Encode(body)
+			}
+		})
+	}
 
-	mux.HandleFunc("GET /api/v1/topology", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, s.Topology())
-	})
+	get("/api/v1/topology", func(r *http.Request) (any, error) { return s.Topology(), nil })
+	get("/api/v1/reachability", func(r *http.Request) (any, error) { return s.Reachability(), nil })
+	get("/api/v1/incidents", func(r *http.Request) (any, error) { return s.Incidents(intParam(r, "limit", 50)), nil })
 
-	mux.HandleFunc("GET /api/v1/nodes/{id}", func(w http.ResponseWriter, r *http.Request) {
-		d, ok := s.NodeDetail(r.PathValue("id"))
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		writeJSON(w, d)
+	get("/api/v1/nodes/{id}", func(r *http.Request) (any, error) {
+		detail, ok := s.NodeDetail(r.PathValue("id"))
+		return detail, notFoundUnless(ok)
 	})
-
-	mux.HandleFunc("GET /api/v1/nodes/{id}/history", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, s.NodeHistory(r.PathValue("id"), span(r)))
+	get("/api/v1/nodes/{id}/history", func(r *http.Request) (any, error) {
+		return s.NodeHistory(r.PathValue("id"), historyRange(r)), nil
 	})
-
-	mux.HandleFunc("GET /api/v1/links/history", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, s.LinkHistory(r.URL.Query().Get("id"), span(r)))
+	get("/api/v1/links/history", func(r *http.Request) (any, error) {
+		return s.LinkHistory(r.URL.Query().Get("id"), historyRange(r)), nil
 	})
 
-	mux.HandleFunc("GET /api/v1/path", func(w http.ResponseWriter, r *http.Request) {
+	get("/api/v1/path", func(r *http.Request) (any, error) {
 		q := r.URL.Query()
 		metric := q.Get("metric")
 		if metric == "" {
 			metric = "cost"
 		}
-		p, ok := s.ShortestPath(q.Get("src"), q.Get("dst"), metric)
-		writeJSON(w, map[string]any{"src": q.Get("src"), "dst": q.Get("dst"), "metric": metric, "found": ok, "path": p})
+		path, found := s.ShortestPath(q.Get("src"), q.Get("dst"), metric)
+		return map[string]any{"src": q.Get("src"), "dst": q.Get("dst"), "metric": metric, "found": found, "path": path}, nil
 	})
 
-	mux.HandleFunc("GET /api/v1/reachability", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, s.Reachability())
+	get("/api/v1/events", func(r *http.Request) (any, error) {
+		limit := intParam(r, "limit", 200)
+		if until, ok := timeParam(r, "until"); ok {
+			return s.EventsUntil(until, limit), nil
+		}
+		return s.Events(limit, r.URL.Query().Get("subject")), nil
 	})
 
-	mux.HandleFunc("GET /api/v1/events", func(w http.ResponseWriter, r *http.Request) {
-		limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
-		if err != nil || limit <= 0 {
-			limit = 200
-		}
-		// ?until=<unix ms> serves the log as it was at that time (replay).
-		if until, err := strconv.ParseInt(r.URL.Query().Get("until"), 10, 64); err == nil {
-			writeJSON(w, s.EventsUntil(time.UnixMilli(until), limit))
-			return
-		}
-		writeJSON(w, s.Events(limit, r.URL.Query().Get("subject")))
+	get("/api/v1/config/versions", func(r *http.Request) (any, error) { return s.ConfigVersions(), nil })
+	get("/api/v1/config/versions/{id}", func(r *http.Request) (any, error) {
+		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		version, ok := s.ConfigVersion(id)
+		return version, notFoundUnless(ok)
 	})
-
-	mux.HandleFunc("GET /api/v1/incidents", func(w http.ResponseWriter, r *http.Request) {
-		limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
-		if err != nil || limit <= 0 {
-			limit = 50
-		}
-		writeJSON(w, s.Incidents(limit))
-	})
-
-	mux.HandleFunc("GET /api/v1/config/versions", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, s.ConfigVersions())
-	})
-	mux.HandleFunc("GET /api/v1/config/versions/{id}", func(w http.ResponseWriter, r *http.Request) {
-		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64) // "current" -> 0
-		v, ok := s.ConfigVersion(id)
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		writeJSON(w, v)
-	})
-	mux.HandleFunc("GET /api/v1/config/diff", func(w http.ResponseWriter, r *http.Request) {
+	get("/api/v1/config/diff", func(r *http.Request) (any, error) {
 		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
 		to, _ := strconv.ParseInt(r.URL.Query().Get("to"), 10, 64)
 		a, okA := s.ConfigVersion(from)
 		b, okB := s.ConfigVersion(to)
-		if !okA || !okB {
-			http.NotFound(w, r)
-			return
-		}
-		writeJSON(w, map[string]any{"from": a.ID, "to": b.ID, "lines": Diff(a.Text, b.Text)})
+		return map[string]any{"from": a.ID, "to": b.ID, "lines": Diff(a.Text, b.Text)}, notFoundUnless(okA && okB)
 	})
 
-	mux.HandleFunc("GET /api/v1/trace", func(w http.ResponseWriter, r *http.Request) {
-		flows, err := strconv.Atoi(r.URL.Query().Get("flows"))
-		if err != nil || flows < 1 || flows > 8 {
+	get("/api/v1/trace", func(r *http.Request) (any, error) {
+		flows := intParam(r, "flows", 3)
+		if flows < 1 || flows > 8 {
 			flows = 3
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
-		res, err := s.Trace(ctx, r.URL.Query().Get("dst"), flows)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		writeJSON(w, res)
+		return s.Trace(ctx, r.URL.Query().Get("dst"), flows)
 	})
 
-	// Replay: frame times in a window, and the topology at a moment.
-	mux.HandleFunc("GET /api/v1/replay/frames", func(w http.ResponseWriter, r *http.Request) {
-		to := time.Now()
-		if ms, err := strconv.ParseInt(r.URL.Query().Get("to"), 10, 64); err == nil {
-			to = time.UnixMilli(ms)
-		}
-		from := to.Add(-time.Hour)
-		if ms, err := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64); err == nil {
-			from = time.UnixMilli(ms)
-		}
-		writeJSON(w, s.ReplayFrames(from, to))
-	})
-	mux.HandleFunc("GET /api/v1/replay/at", func(w http.ResponseWriter, r *http.Request) {
-		ms, err := strconv.ParseInt(r.URL.Query().Get("t"), 10, 64)
-		if err != nil {
-			http.Error(w, "t (unix ms) required", http.StatusBadRequest)
-			return
-		}
-		topo, ok := s.ReplayAt(time.UnixMilli(ms))
+	get("/api/v1/replay/frames", func(r *http.Request) (any, error) {
+		to, ok := timeParam(r, "to")
 		if !ok {
-			http.NotFound(w, r)
-			return
+			to = time.Now()
 		}
-		writeJSON(w, topo)
-	})
-
-	mux.HandleFunc("GET /api/v1/stream", func(w http.ResponseWriter, r *http.Request) {
-		flusher, ok := w.(http.Flusher)
+		from, ok := timeParam(r, "from")
 		if !ok {
-			http.Error(w, "streaming unsupported", http.StatusInternalServerError)
-			return
+			from = to.Add(-time.Hour)
 		}
-		w.Header().Set("Content-Type", "text/event-stream")
-		w.Header().Set("Cache-Control", "no-cache")
-		w.Header().Set("Connection", "keep-alive")
-		ch, unsubscribe := s.Subscribe()
-		defer unsubscribe()
-
-		// Send the current state right away so the client renders immediately.
-		topo := s.Topology()
-		if b, err := json.Marshal(StreamMessage{Type: "topology", Topology: &topo}); err == nil {
-			fmt.Fprintf(w, "data: %s\n\n", b)
-			flusher.Flush()
+		return s.ReplayFrames(from, to), nil
+	})
+	get("/api/v1/replay/at", func(r *http.Request) (any, error) {
+		at, ok := timeParam(r, "t")
+		if !ok {
+			return nil, errors.New("t (unix ms) required")
 		}
-		keepalive := time.NewTicker(15 * time.Second)
-		defer keepalive.Stop()
-		for {
-			select {
-			case <-r.Context().Done():
-				return
-			case b := <-ch:
-				fmt.Fprintf(w, "data: %s\n\n", b)
-				flusher.Flush()
-			case <-keepalive.C:
-				fmt.Fprint(w, ": keepalive\n\n")
-				flusher.Flush()
-			}
-		}
+		topo, found := s.ReplayAt(at)
+		return topo, notFoundUnless(found)
 	})
 
 	if static != nil {
-		files := http.FileServerFS(static)
-		mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-			p := strings.TrimPrefix(r.URL.Path, "/")
-			if p != "" {
-				if _, err := fs.Stat(static, p); err != nil {
-					r.URL.Path = "/" // SPA fallback
-				}
-			}
-			files.ServeHTTP(w, r)
-		})
+		mux.Handle("GET /", singlePage(static))
 	}
-	return cors(mux)
+	return mux
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(v)
+func notFoundUnless(ok bool) error {
+	if ok {
+		return nil
+	}
+	return errNotFound
 }
 
-// cors allows a dashboard served from another origin (e.g. the Vite dev
-// server) to call the API.
-func cors(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		h.ServeHTTP(w, r)
-	})
+func intParam(r *http.Request, name string, fallback int) int {
+	if n, err := strconv.Atoi(r.URL.Query().Get(name)); err == nil && n > 0 {
+		return n
+	}
+	return fallback
 }
 
-// span reads the ?range= duration for history queries (default 10m, max 30d).
-func span(r *http.Request) time.Duration {
+func timeParam(r *http.Request, name string) (time.Time, bool) {
+	ms, err := strconv.ParseInt(r.URL.Query().Get(name), 10, 64)
+	return time.UnixMilli(ms), err == nil
+}
+
+func historyRange(r *http.Request) time.Duration {
 	d, err := time.ParseDuration(r.URL.Query().Get("range"))
 	if err != nil || d <= 0 {
 		return 10 * time.Minute
 	}
 	return min(d, 30*24*time.Hour)
+}
+
+func singlePage(static fs.FS) http.Handler {
+	files := http.FileServerFS(static)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if name := strings.TrimPrefix(r.URL.Path, "/"); name != "" {
+			if _, err := fs.Stat(static, name); err != nil {
+				r.URL.Path = "/"
+			}
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+func stream(s *Store, w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	updates, unsubscribe := s.Subscribe()
+	defer unsubscribe()
+
+	send := func(data []byte) {
+		fmt.Fprintf(w, "data: %s\n\n", data)
+		flusher.Flush()
+	}
+	topo := s.Topology()
+	if first, err := json.Marshal(StreamMessage{Type: "topology", Topology: &topo}); err == nil {
+		send(first)
+	}
+	keepalive := time.NewTicker(15 * time.Second)
+	defer keepalive.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case data := <-updates:
+			send(data)
+		case <-keepalive.C:
+			fmt.Fprint(w, ": keepalive\n\n")
+			flusher.Flush()
+		}
+	}
 }

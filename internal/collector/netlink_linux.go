@@ -12,16 +12,13 @@ import (
 	"unsafe"
 )
 
-// Netlink multicast groups (linux/rtnetlink.h).
 const (
+	// Values from linux/rtnetlink.h (not exported by package syscall).
 	rtmgrpLink      = 0x1
 	rtmgrpIPv4Route = 0x40
 	rtmgrpIPv6Route = 0x400
 )
 
-// WatchKernel streams kernel routing-table and link changes from netlink as
-// they happen, so route convergence can be timed to the millisecond rather
-// than to the polling interval. It returns when ctx is done or on error.
 func WatchKernel(ctx context.Context, emit func(KernelEvent)) error {
 	fd, err := syscall.Socket(syscall.AF_NETLINK, syscall.SOCK_RAW|syscall.SOCK_CLOEXEC, syscall.NETLINK_ROUTE)
 	if err != nil {
@@ -33,11 +30,10 @@ func WatchKernel(ctx context.Context, emit func(KernelEvent)) error {
 	if err := syscall.Bind(fd, sa); err != nil {
 		return fmt.Errorf("netlink bind: %w", err)
 	}
-	// Wake the blocking read once a second to notice cancellation.
+
 	tv := syscall.Timeval{Sec: 1}
 	syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv)
 
-	// ifindex -> running, seeded now so the first change is reported too.
 	oper := map[int32]bool{}
 	if ifs, err := net.Interfaces(); err == nil {
 		for _, i := range ifs {
@@ -73,7 +69,7 @@ func WatchKernel(ctx context.Context, emit func(KernelEvent)) error {
 				prev, seen := oper[info.Index]
 				oper[info.Index] = running
 				if !seen || prev == running {
-					continue // new interface or no state change
+					continue
 				}
 				name := ""
 				if attrs, err := syscall.ParseNetlinkRouteAttr(&m); err == nil {

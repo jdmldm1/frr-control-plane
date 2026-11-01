@@ -1,0 +1,10 @@
+{
+ "vrfId": 0,
+ "vrfName": "default",
+ "tableVersion": 4,
+ "routerId": "10.255.0.2",
+ "defaultLocPrf": 100,
+ "localAS": 65002,
+ "routes": { "fd00:255::2/128": [{"valid":true,"bestpath":true,"selectionReason":"First path received","pathFrom":"external","prefix":"fd00:255::2","prefixLen":128,"network":"fd00:255::2/128","version":1,"metric":0,"weight":32768,"peerId":"(unspec)","path":"","origin":"IGP","nexthops":[{"ip":"::","hostname":"frr-worker","afi":"ipv6","scope":"global","used":true}]}]
+,"fd00:255::4/128": [{"valid":true,"bestpath":true,"selectionReason":"First path received","pathFrom":"external","prefix":"fd00:255::4","prefixLen":128,"network":"fd00:255::4/128","version":4,"metric":0,"weight":0,"peerId":"fd00:10:24::4","path":"65004","origin":"IGP","nexthops":[{"ip":"fd00:10:24::4","hostname":"frr-worker3","afi":"ipv6","scope":"global"},{"ip":"fe80::483c:40ff:feab:8570","hostname":"frr-worker3","afi":"ipv6","scope":"link-local","used":true}]}]
+ }  } 

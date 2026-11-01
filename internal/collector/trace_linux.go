@@ -6,19 +6,13 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"frr-control-plane/internal/model"
 	"math/rand/v2"
 	"net"
 	"syscall"
 	"time"
-
-	"frr-metrics/internal/model"
 )
 
-// Trace runs a UDP traceroute to dst (IPv4) toward the echo responder on
-// port: TTL-exceeded ICMP from each router gives the hops, and the echo
-// reply marks the destination. It needs a raw ICMP socket (root or
-// CAP_NET_RAW). Each flow uses its own source port, so with ECMP the flows
-// can take different paths.
 func Trace(ctx context.Context, src, dst string, port, flows, maxHops int) ([]model.TraceFlow, error) {
 	dstIP := net.ParseIP(dst).To4()
 	if dstIP == nil {
@@ -60,8 +54,6 @@ func traceFlow(ctx context.Context, icmp *net.IPConn, src, dst net.IP, port, max
 	stop := make(chan struct{})
 	defer close(stop)
 
-	// ICMP errors quote the original IP header + 8 bytes of UDP header:
-	// match our source port and destination.
 	go func() {
 		buf := make([]byte, 1500)
 		for {
@@ -77,8 +69,9 @@ func traceFlow(ctx context.Context, icmp *net.IPConn, src, dst net.IP, port, max
 			}
 			m := buf[:n]
 			if len(m) < 8+20+8 || (m[0] != 11 && m[0] != 3) {
-				continue // not time-exceeded / unreachable
+				continue
 			}
+			// ICMP errors quote the original IP header plus 8 bytes of UDP header.
 			ip := m[8:]
 			ihl := int(ip[0]&0x0f) * 4
 			if len(ip) < ihl+8 || !net.IP(ip[16:20]).Equal(dst) {
@@ -129,7 +122,7 @@ func traceFlow(ctx context.Context, icmp *net.IPConn, src, dst net.IP, port, max
 		}
 		hop := model.TraceHop{TTL: ttl}
 		for attempt := 0; attempt < 2 && hop.Address == ""; attempt++ {
-			// Drop answers left over from the previous TTL.
+
 			for len(answers) > 0 {
 				<-answers
 			}

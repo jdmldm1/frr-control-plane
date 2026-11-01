@@ -9,8 +9,6 @@
   let history = $state([]);
   let picked = $state(null);
 
-  // Refresh the detail payload whenever a new topology arrives (about once a
-  // second); long history windows change slowly, so refresh those less often.
   let lastFetch = 0;
   let lastHistory = 0;
   let fetchedRange = '';
@@ -33,13 +31,11 @@
   let node = $derived(app.topo?.nodes.find((n) => n.id === id));
   let snap = $derived(detail?.snapshot);
   let selectedRoutes = $derived((snap?.routes ?? []).filter((r) => r.selected));
-  // Other routers only have what this node sees of them: links and events.
   let tabs = $derived(
     node?.self
       ? ['neighbors', 'links', 'interfaces', 'routes', 'probes', ...(snap?.bfdPeers?.length ? ['bfd'] : []), 'events']
       : ['links', 'events'],
   );
-  // "frr-worker 10.10.12.2, frr-worker3 10.10.14.4": every next hop of an ECMP route.
   const hopList = (r) =>
     r.nextHops?.length ? r.nextHops.map((nh, i) => `${r.vias?.[i] ?? ''} ${nh}`.trim()).join(', ') : 'connected';
   let tab = $derived(tabs.includes(picked) ? picked : tabs[0]);
@@ -66,7 +62,6 @@
           <span>IPv6 route</span><b>{node.route6 ? `${node.route6.prefix} · ${node.route6.protocol} via ${hopList(node.route6)}` : 'none'}</b>
           <span>IPv6 probe</span><b>{fmtMs(node.probeLatency6Ms)} · loss {fmtPct(node.probeLoss6Pct)}</b>
         {/if}
-        <span>Position</span><b>{node.position ? `${node.position.lat.toFixed(3)}, ${node.position.lng.toFixed(3)}` : '–'}</b>
       </div>
       {#if node.reasons?.length}
         <ul class="reasons">{#each node.reasons as r}<li>{r}</li>{/each}</ul>
@@ -79,7 +74,6 @@
       <span>Health</span><b style="color:{stateColor[node.status]}">{node.health} · {node.status}</b>
       <span>Router ID</span><b>{node.routerId || '–'}</b>
       <span>Last seen</span><b>{ago(node.lastSeen)}</b>
-      <span>Position</span><b>{node.position ? `${node.position.lat.toFixed(3)}, ${node.position.lng.toFixed(3)}` : '–'}</b>
       <span>Neighbors</span><b>{node.neighborsUp}/{node.neighborCount} up</b>
       <span>Routes</span><b>{node.routeCount}{snap?.ospfLsaCount ? ` · ${snap.ospfLsaCount} LSAs` : ''}</b>
       <span>Link probes</span><b>{fmtMs(node.probeLatencyMs)} · loss {fmtPct(node.probeLossPct)}</b>

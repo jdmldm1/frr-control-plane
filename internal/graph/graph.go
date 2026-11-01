@@ -1,4 +1,3 @@
-// Package graph is a small directed, weighted graph with Dijkstra shortest paths.
 package graph
 
 import (
@@ -7,14 +6,12 @@ import (
 	"sort"
 )
 
-// Edge is a directed edge with a non-negative weight.
 type Edge struct {
 	From, To string
 	Weight   float64
-	ID       string // caller's identifier (e.g. link id)
+	ID       string
 }
 
-// Digraph is an adjacency-list directed graph.
 type Digraph struct {
 	nodes map[string]bool
 	out   map[string][]Edge
@@ -26,14 +23,12 @@ func New() *Digraph {
 
 func (g *Digraph) AddNode(n string) { g.nodes[n] = true }
 
-// AddEdge adds a directed edge, creating its endpoints if needed.
 func (g *Digraph) AddEdge(e Edge) {
 	g.AddNode(e.From)
 	g.AddNode(e.To)
 	g.out[e.From] = append(g.out[e.From], e)
 }
 
-// Nodes returns the node names in sorted order.
 func (g *Digraph) Nodes() []string {
 	ns := make([]string, 0, len(g.nodes))
 	for n := range g.nodes {
@@ -43,14 +38,12 @@ func (g *Digraph) Nodes() []string {
 	return ns
 }
 
-// Path is a shortest-path result.
 type Path struct {
 	Nodes []string `json:"nodes"`
-	Edges []string `json:"edges"` // edge IDs along the path
+	Edges []string `json:"edges"`
 	Cost  float64  `json:"cost"`
 }
 
-// ShortestPath runs Dijkstra from src to dst. ok is false when dst is unreachable.
 func (g *Digraph) ShortestPath(src, dst string) (p Path, ok bool) {
 	if !g.nodes[src] || !g.nodes[dst] {
 		return Path{}, false
@@ -94,7 +87,6 @@ func (g *Digraph) ShortestPath(src, dst string) (p Path, ok bool) {
 	return p, true
 }
 
-// Reachable returns the set of nodes reachable from src (including src).
 func (g *Digraph) Reachable(src string) map[string]bool {
 	seen := map[string]bool{src: true}
 	stack := []string{src}
@@ -111,7 +103,6 @@ func (g *Digraph) Reachable(src string) map[string]bool {
 	return seen
 }
 
-// Inf is returned as a cost for unreachable pairs.
 var Inf = math.Inf(1)
 
 func reverse[T any](s []T) {
@@ -127,8 +118,12 @@ type item struct {
 
 type queue []item
 
-func (q queue) Len() int           { return len(q) }
+func (q queue) Len() int { return len(q) }
+
 func (q queue) Less(i, j int) bool { return q[i].dist < q[j].dist }
-func (q queue) Swap(i, j int)      { q[i], q[j] = q[j], q[i] }
-func (q *queue) Push(x any)        { *q = append(*q, x.(item)) }
-func (q *queue) Pop() any          { old := *q; it := old[len(old)-1]; *q = old[:len(old)-1]; return it }
+
+func (q queue) Swap(i, j int) { q[i], q[j] = q[j], q[i] }
+
+func (q *queue) Push(x any) { *q = append(*q, x.(item)) }
+
+func (q *queue) Pop() any { old := *q; it := old[len(old)-1]; *q = old[:len(old)-1]; return it }

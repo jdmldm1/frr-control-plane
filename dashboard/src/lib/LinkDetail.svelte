@@ -24,7 +24,6 @@
     api(`/api/v1/links/history?id=${encodeURIComponent(want)}&range=${range}`).then((h) => want === id && (history = h)).catch(() => {});
   });
 
-  // Fault injection is only available when the backend runs with -simulate.
   async function fault(kind, value = 0) {
     try {
       const r = await api('/api/v1/sim/fault', {

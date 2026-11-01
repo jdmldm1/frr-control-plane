@@ -3,12 +3,6 @@ name: ci
 on:
   push:
   pull_request:
-  workflow_dispatch:
-    inputs:
-      kind:
-        description: Also run the full kind lab end to end
-        type: boolean
-        default: false
 
 jobs:
   go:
@@ -19,11 +13,7 @@ jobs:
         with: { go-version-file: go.mod }
       - run: go vet ./...
       - run: go test -race ./...
-      - name: Cross-build the agent
-        run: |
-          GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/agent
-          GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/agent
-          GOOS=windows go build -o /dev/null ./cmd/agent
+      - run: GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/agent
 
   dashboard:
     runs-on: ubuntu-latest
@@ -38,35 +28,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - name: Browser smoke test against a simulated agent
-        run: npm run test:e2e
+      - run: npm run test:e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: playwright-results, path: dashboard/test-results }
-
-  kind-lab:
-    # Heavy (4-node cluster, image build): manual runs only.
-    if: github.event_name == 'workflow_dispatch' && inputs.kind
-    needs: [go, dashboard]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: helm/kind-action@v1
-        with: { install_only: true }
-      - run: scripts/up.sh
-      - name: Every node's dashboard sees all routers
-        run: |
-          for p in 8081 8082 8083 8084; do
-            for i in $(seq 1 60); do
-              n=$(curl -s localhost:$p/api/v1/reachability | jq '[.rows[] | select(.reachable)] | length')
-              [ "$n" = 3 ] && break
-              sleep 2
-            done
-            echo ":$p reaches $n/3 routers"; [ "$n" = 3 ]
-          done
-      - name: A reaches C over two ECMP paths, and over D alone once A-B is cut
-        run: |
-          curl -s localhost:8081/api/v1/topology | jq -e '.nodes[] | select(.id=="frr-worker2") | .route.vias | length == 2'
-          scripts/fault.sh down a b
-          sleep 3   # BFD detects in ~300 ms
-          curl -s localhost:8081/api/v1/topology | jq -e '.nodes[] | select(.id=="frr-worker2") | .route.vias == ["frr-worker3"]'

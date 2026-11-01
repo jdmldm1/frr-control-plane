@@ -5,18 +5,14 @@ import (
 	"time"
 )
 
-// clock lets tests advance time deterministically.
 type clock struct{ t time.Time }
 
 func (c *clock) now() time.Time { return c.t }
 
-// newSimAgent is the agent on frr-nyc of the simulated mesh:
-// nyc -ospf- chi -ospf- den -ospf- sea, nyc -static- dal, dal -bgp- den,
-// chi -bgp- dal, chi -bgp- sea. nyc runs only ospfd.
 func newSimAgent(t *testing.T) (*Store, *Simulator, *clock) {
 	t.Helper()
 	c := &clock{t: time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)}
-	s := NewStore(DefaultConfig(), "frr-nyc", SimNodes())
+	s := NewStore(DefaultConfig(), "frr-nyc")
 	s.now = c.now
 	sim, err := NewSimulator(s, 2*time.Second, "frr-nyc")
 	if err != nil {
@@ -58,37 +54,36 @@ func TestLocalView(t *testing.T) {
 		t.Fatalf("nodes = %+v", topo.Nodes)
 	}
 
-	// Both directions of nyc's own adjacencies are measured locally.
-	for _, id := range []string{"frr-nyc>frr-chi:ospf", "frr-chi>frr-nyc:ospf", "frr-nyc>frr-dal:static", "frr-dal>frr-nyc:static"} {
+	for _, id := range []string{"frr-nyc>10.255.0.2:ospf", "10.255.0.2>frr-nyc:ospf", "frr-nyc>10.255.0.3:static", "10.255.0.3>frr-nyc:static"} {
 		l := linkByID(topo, id)
 		if l == nil || l.Seen != SeenLocal || l.State != StateUp || l.LatencyMs == nil || l.OneWayMs == nil || l.ThroughputBps <= 0 {
 			t.Fatalf("local link %s = %+v", id, l)
 		}
 	}
-	// Outbound uses transmit counters, inbound receive counters (40 vs 24 Mbps offered).
-	if out, in := linkByID(topo, "frr-nyc>frr-chi:ospf"), linkByID(topo, "frr-chi>frr-nyc:ospf"); out.ThroughputBps <= in.ThroughputBps {
+
+	if out, in := linkByID(topo, "frr-nyc>10.255.0.2:ospf"), linkByID(topo, "10.255.0.2>frr-nyc:ospf"); out.ThroughputBps <= in.ThroughputBps {
 		t.Fatalf("throughput out %v in %v", out.ThroughputBps, in.ThroughputBps)
 	}
-	// The rest of the OSPF area comes from the link-state database.
-	for _, id := range []string{"frr-chi>frr-den:ospf", "frr-den>frr-chi:ospf", "frr-den>frr-sea:ospf", "frr-sea>frr-den:ospf"} {
+
+	for _, id := range []string{"10.255.0.2>10.255.0.4:ospf", "10.255.0.4>10.255.0.2:ospf", "10.255.0.4>10.255.0.5:ospf", "10.255.0.5>10.255.0.4:ospf"} {
 		if l := linkByID(topo, id); l == nil || l.Seen != SeenLSDB || l.State != StateUp {
 			t.Fatalf("lsdb link %s = %+v", id, l)
 		}
 	}
-	// BGP sessions between other routers are invisible from nyc.
-	if l := linkByID(topo, "frr-chi>frr-dal:bgp"); l != nil {
+
+	if l := linkByID(topo, "10.255.0.2>10.255.0.3:bgp"); l != nil {
 		t.Fatalf("unexpected remote bgp link %+v", l)
 	}
 
 	for _, n := range topo.Nodes {
-		if n.Status != StatusHealthy || n.Position == nil {
+		if n.Status != StatusHealthy {
 			t.Fatalf("node %+v", n)
 		}
 	}
-	if n := nodeByID(topo, "frr-sea"); n.Route == nil || len(n.Route.Vias) != 1 || n.Route.Vias[0] != "frr-chi" || n.ProbeLatency == nil {
+	if n := nodeByID(topo, "10.255.0.5"); n.Route == nil || len(n.Route.Vias) != 1 || n.Route.Vias[0] != "10.255.0.2" || n.ProbeLatency == nil {
 		t.Fatalf("sea = %+v", n)
 	}
-	p, ok := s.ShortestPath("frr-nyc", "frr-sea", "cost")
+	p, ok := s.ShortestPath("frr-nyc", "10.255.0.5", "cost")
 	if !ok || len(p.Nodes) != 4 {
 		t.Fatalf("path nyc->sea = %+v %v", p, ok)
 	}
@@ -105,26 +100,24 @@ func TestLocalView(t *testing.T) {
 		t.Fatalf("probe targets = %d", got)
 	}
 
-	// nyc-chi goes down: local links down, the LSDB empties, and chi is
-	// reached via dal, a hop nyc can only infer from its routing table.
 	sim.links[0].down = true
 	sim.tick(c)
 	topo = s.Topology()
-	if l := linkByID(topo, "frr-nyc>frr-chi:ospf"); l.State != StateDown || l.Flaps != 1 {
+	if l := linkByID(topo, "frr-nyc>10.255.0.2:ospf"); l.State != StateDown || l.Flaps != 1 {
 		t.Fatalf("after down: %+v", l)
 	}
-	if l := linkByID(topo, "frr-den>frr-sea:ospf"); l.State != StateDown || l.Reason != "withdrawn from the OSPF database" {
+	if l := linkByID(topo, "10.255.0.4>10.255.0.5:ospf"); l.State != StateDown || l.Reason != "withdrawn from the OSPF database" {
 		t.Fatalf("lsdb after down: %+v", l)
 	}
-	if l := linkByID(topo, "frr-dal>frr-chi:route"); l == nil || l.Seen != SeenRoute {
+	if l := linkByID(topo, "10.255.0.3>10.255.0.2:route"); l == nil || l.Seen != SeenRoute {
 		t.Fatalf("inferred link: %+v", l)
 	}
-	p, _ = s.ShortestPath("frr-nyc", "frr-chi", "cost")
-	if len(p.Nodes) != 3 || p.Nodes[1] != "frr-dal" {
+	p, _ = s.ShortestPath("frr-nyc", "10.255.0.2", "cost")
+	if len(p.Nodes) != 3 || p.Nodes[1] != "10.255.0.3" {
 		t.Fatalf("rerouted path = %+v", p)
 	}
 	found := false
-	for _, e := range s.Events(100, "frr-nyc>frr-chi:ospf") {
+	for _, e := range s.Events(100, "frr-nyc>10.255.0.2:ospf") {
 		if e.Type == "link-state" && e.Severity == "error" {
 			found = true
 		}
@@ -133,22 +126,20 @@ func TestLocalView(t *testing.T) {
 		t.Fatal("no link-down event")
 	}
 
-	// Recovery; then delay only nyc -> chi: just that direction degrades.
 	sim.links[0].down = false
 	sim.links[0].extraLat, sim.links[0].slowFrom = 100, 0
 	sim.tick(c)
 	topo = s.Topology()
-	if l := linkByID(topo, "frr-nyc>frr-chi:ospf"); l.State != StateDegraded {
+	if l := linkByID(topo, "frr-nyc>10.255.0.2:ospf"); l.State != StateDegraded {
 		t.Fatalf("delayed direction: %+v", l)
 	}
-	if l := linkByID(topo, "frr-chi>frr-nyc:ospf"); l.State != StateUp {
+	if l := linkByID(topo, "10.255.0.2>frr-nyc:ospf"); l.State != StateUp {
 		t.Fatalf("reverse direction: %+v", l)
 	}
-	if l := linkByID(topo, "frr-dal>frr-chi:route"); l != nil {
+	if l := linkByID(topo, "10.255.0.3>10.255.0.2:route"); l != nil {
 		t.Fatalf("inferred link should be gone: %+v", l)
 	}
 
-	// Convergence is reported once routes settle.
 	for range 8 {
 		sim.tick(c)
 	}
@@ -156,20 +147,19 @@ func TestLocalView(t *testing.T) {
 		t.Fatal("no convergence measurement")
 	}
 
-	// A remote router fails: its probe goes dark and its LSDB links are withdrawn.
 	sim.nodes[4].failed = c.t.Add(time.Minute)
 	sim.tick(c)
 	topo = s.Topology()
-	if n := nodeByID(topo, "frr-sea"); n.Status != StatusDown {
+	if n := nodeByID(topo, "10.255.0.5"); n.Status != StatusDown {
 		t.Fatalf("sea = %+v", n)
 	}
-	if l := linkByID(topo, "frr-den>frr-sea:ospf"); l.State != StateDown {
+	if l := linkByID(topo, "10.255.0.4>10.255.0.5:ospf"); l.State != StateDown {
 		t.Fatalf("failed router link = %+v", l)
 	}
-	if len(s.LinkHistory("frr-nyc>frr-chi:ospf", time.Hour)) == 0 || len(s.NodeHistory("frr-sea", time.Hour)) == 0 {
+	if len(s.LinkHistory("frr-nyc>10.255.0.2:ospf", time.Hour)) == 0 || len(s.NodeHistory("10.255.0.5", time.Hour)) == 0 {
 		t.Fatal("no history")
 	}
-	if d, ok := s.NodeDetail("frr-sea"); !ok || d.Snapshot != nil || len(d.Links) == 0 {
+	if d, ok := s.NodeDetail("10.255.0.5"); !ok || d.Snapshot != nil || len(d.Links) == 0 {
 		t.Fatalf("remote detail = %+v", d)
 	}
 	if d, ok := s.NodeDetail("frr-nyc"); !ok || d.Snapshot == nil {

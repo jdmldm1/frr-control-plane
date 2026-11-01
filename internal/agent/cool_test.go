@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"frr-metrics/internal/model"
 )
 
 func TestDiff(t *testing.T) {
@@ -26,7 +24,7 @@ func TestConfigHistoryAndIncident(t *testing.T) {
 	if vs := s.ConfigVersions(); len(vs) != 1 {
 		t.Fatalf("baseline versions = %+v", vs)
 	}
-	// Raise the OSPF cost of nyc-chi: the config changes and routing shifts.
+
 	sim.links[0].cost = 100
 	sim.tick(c)
 	vs := s.ConfigVersions()
@@ -44,7 +42,7 @@ func TestConfigHistoryAndIncident(t *testing.T) {
 	if strings.Join(changed, ",") != "-ip ospf cost 10,+ip ospf cost 100" {
 		t.Fatalf("config diff = %q", changed)
 	}
-	// The config change opens an incident that collects the reroute.
+
 	incs := s.Incidents(10)
 	var inc *Incident
 	for i := range incs {
@@ -59,36 +57,36 @@ func TestConfigHistoryAndIncident(t *testing.T) {
 
 func TestIncidentLifecycle(t *testing.T) {
 	s, sim, c := newSimAgent(t)
-	for range 10 { // let startup settle into its own incident
+	for range 10 {
 		sim.tick(c)
 	}
-	sim.links[0].down = true // nyc-chi
+	sim.links[0].down = true
 	for range 3 {
 		sim.tick(c)
 	}
 	inc := s.Incidents(1)[0]
 	if inc.Title != "frr-nyc: interface eth1 went down" || inc.Severity != "error" || inc.Status != "active" ||
-		!contains(inc.Subjects, "frr-chi–frr-nyc") || inc.RouteChanges == 0 {
+		!contains(inc.Subjects, "10.255.0.2–frr-nyc") || inc.RouteChanges == 0 {
 		t.Fatalf("incident = %+v", inc)
 	}
-	// Both directions of the link went down together: one folded step.
+
 	folded := false
 	for _, st := range inc.Steps {
-		if strings.Contains(st.Text, "frr-chi–frr-nyc (ospf): up -> down") && st.Count == 2 {
+		if strings.Contains(st.Text, "10.255.0.2–frr-nyc (ospf): up -> down") && st.Count == 2 {
 			folded = true
 		}
 	}
 	if !folded {
 		t.Fatalf("steps = %+v", inc.Steps)
 	}
-	// Quiet (incl. the convergence report 10s in) but still broken: ongoing.
+
 	for range 15 {
 		sim.tick(c)
 	}
 	if st := s.Incidents(1)[0].Status; st != "ongoing" {
 		t.Fatalf("status while down = %s", st)
 	}
-	// Recovery joins the same incident, which then resolves.
+
 	sim.links[0].down = false
 	for range 20 {
 		sim.tick(c)
@@ -122,10 +120,10 @@ func TestReplayInMemory(t *testing.T) {
 		t.Fatalf("frames = %v", frames)
 	}
 	old, ok := s.ReplayAt(before)
-	if !ok || linkByID(old, "frr-nyc>frr-chi:ospf").State != StateUp {
-		t.Fatalf("replay at %s: %+v", before, linkByID(old, "frr-nyc>frr-chi:ospf"))
+	if !ok || linkByID(old, "frr-nyc>10.255.0.2:ospf").State != StateUp {
+		t.Fatalf("replay at %s: %+v", before, linkByID(old, "frr-nyc>10.255.0.2:ospf"))
 	}
-	if now, _ := s.ReplayAt(c.t); linkByID(now, "frr-nyc>frr-chi:ospf").State != StateDown {
+	if now, _ := s.ReplayAt(c.t); linkByID(now, "frr-nyc>10.255.0.2:ospf").State != StateDown {
 		t.Fatal("latest frame should show the link down")
 	}
 	if evs := s.EventsUntil(before, 100); len(evs) == 0 || evs[0].Time.After(before) {
@@ -133,43 +131,19 @@ func TestReplayInMemory(t *testing.T) {
 	}
 }
 
-func TestSimTraceAndMovement(t *testing.T) {
+func TestSimTrace(t *testing.T) {
 	s, sim, c := newSimAgent(t)
 	s.UseTracer(sim.Trace)
 	sim.tick(c)
-	res, err := s.Trace(context.Background(), "frr-sea", 2)
+	res, err := s.Trace(context.Background(), "10.255.0.5", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !res.Matches || len(res.Flows) != 2 || !res.Flows[0].Reached || len(res.Paths) != 1 ||
-		strings.Join(res.Paths[0], ">") != "frr-nyc>frr-chi>frr-sea" || res.Flows[0].Hops[0].Node != "frr-chi" {
+		strings.Join(res.Paths[0], ">") != "frr-nyc>10.255.0.2>10.255.0.5" || res.Flows[0].Hops[0].Node != "10.255.0.2" {
 		t.Fatalf("trace = %+v", res)
 	}
 
-	// Seattle flies to Honolulu: far beyond the 3000 km radio range of its links.
-	honolulu := model.Position{Lat: 21.31, Lng: -157.86} // Honolulu
-	if err := sim.Move("frr-sea", []model.Position{honolulu}, 1e9, 3000); err != nil {
-		t.Fatal(err)
-	}
-	sim.mu.Lock()
-	sim.start = c.t.Add(-time.Hour) // far along the loop
-	sim.route.Waypoints = []model.Position{honolulu}
-	sim.mu.Unlock()
-	sim.tick(c)
-	sim.tick(c)
-	topo := s.Topology()
-	if p := nodeByID(topo, "frr-sea").Position; p == nil || p.Lat != honolulu.Lat {
-		t.Fatalf("live position = %+v", p)
-	}
-	if l := linkByID(topo, "frr-den>frr-sea:ospf"); l.State != StateDown {
-		t.Fatalf("out-of-range link = %+v", l)
-	}
-	if n := nodeByID(topo, "frr-den"); n.ProbeLatency == nil {
-		t.Fatal("den should still be probed")
-	}
-	if got := s.Positions()["frr-sea"]; got.Lat != honolulu.Lat {
-		t.Fatalf("positions = %+v", got)
-	}
 }
 
 func TestRemoteStatusHysteresis(t *testing.T) {
@@ -177,22 +151,36 @@ func TestRemoteStatusHysteresis(t *testing.T) {
 	for range 3 {
 		sim.tick(c)
 	}
-	// nyc -> sea runs over chi-sea (bgp, link 6); alternate its delay across the threshold.
+
 	l := sim.links[6]
 	for i := range 6 {
 		l.extraLat, l.slowFrom = float64((i%2)*200), l.b
 		sim.tick(c)
 	}
-	for _, e := range s.Events(200, "frr-sea") {
+	for _, e := range s.Events(200, "10.255.0.5") {
 		if e.Type == "node-status" {
 			t.Fatalf("flapping status reported: %s", e.Details)
 		}
 	}
-	// A sustained change is reported.
+
 	l.extraLat = 200
 	sim.tick(c)
 	sim.tick(c)
-	if n := nodeByID(s.Topology(), "frr-sea"); n.Status != StatusDegraded {
+	if n := nodeByID(s.Topology(), "10.255.0.5"); n.Status != StatusDegraded {
 		t.Fatalf("sea = %+v", n)
+	}
+}
+
+func TestPlaceholderSelfIsNotRemembered(t *testing.T) {
+	s := NewStore(DefaultConfig(), "frr-control-plane")
+	now := time.Now()
+	first := labSnapshotA(now)
+	first.RouterID = ""
+	s.Ingest(first)
+	s.Ingest(labSnapshotA(now.Add(2 * time.Second)))
+	for _, n := range s.Topology().Nodes {
+		if n.ID == "self" {
+			t.Fatalf("placeholder remembered as a router: %+v", n)
+		}
 	}
 }

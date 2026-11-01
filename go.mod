@@ -1,4 +1,4 @@
-module frr-metrics
+module frr-control-plane
 
 go 1.26.4
 

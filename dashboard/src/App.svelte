@@ -6,15 +6,13 @@
   import Incidents from './lib/Incidents.svelte';
   import Config from './lib/Config.svelte';
   import ReplayBar from './lib/ReplayBar.svelte';
-  import { startReplay } from './lib/state.svelte.js';
+  import { startReplay, views } from './lib/state.svelte.js';
   import LinkTable from './lib/LinkTable.svelte';
   import EventLog from './lib/EventLog.svelte';
   import PathPicker from './lib/PathPicker.svelte';
   import NodeDetail from './lib/NodeDetail.svelte';
   import LinkDetail from './lib/LinkDetail.svelte';
 
-  const views = ['graph', 'map', 'incidents', 'reachability', 'links', 'config', 'events'];
-  // The current tab lives in app state so other views (e.g. incident replay) can switch it.
   $effect(() => {
     location.hash = app.view;
   });
@@ -68,15 +66,13 @@
 
   <main>
     <div class="view">
-      <!-- Cytoscape and Leaflet are loaded only when their view is opened. -->
       {#if app.view === 'graph'}{#await import('./lib/GraphView.svelte') then m}<m.default />{/await}
-      {:else if app.view === 'map'}{#await import('./lib/MapView.svelte') then m}<m.default />{/await}
       {:else if app.view === 'reachability'}<Reach />
       {:else if app.view === 'incidents'}<Incidents />
       {:else if app.view === 'config'}<Config />
       {:else if app.view === 'links'}<LinkTable />
       {:else}<EventLog />{/if}
-      {#if (app.view === 'graph' || app.view === 'map') && app.topo}
+      {#if app.view === 'graph' && app.topo}
         <div class="legend">
           <span><i style="background:{stateColor.up}"></i>up</span>
           <span><i style="background:{stateColor.degraded}"></i>degraded</span>
@@ -86,7 +82,7 @@
           <span class="muted">solid = measured here · faint = OSPF database · dotted = inferred from routes · arrow = direction · thickness = throughput</span>
         </div>
       {/if}
-      {#if app.view === 'graph' || app.view === 'map'}<ReplayBar />{/if}
+      {#if app.view === 'graph'}<ReplayBar />{/if}
     </div>
 
     <aside>

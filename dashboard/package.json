@@ -1,5 +1,5 @@
 {
-  "name": "frr-metrics-dashboard",
+  "name": "frr-control-plane-dashboard",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -16,7 +16,6 @@
     "vite": "^8.3.5"
   },
   "dependencies": {
-    "cytoscape": "^3.34.4",
-    "leaflet": "^1.9.4"
+    "cytoscape": "^3.34.4"
   }
 }

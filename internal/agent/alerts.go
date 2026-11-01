@@ -9,28 +9,21 @@ import (
 	"time"
 )
 
-// Alerter posts selected events to a webhook. The body is Slack-compatible
-// ({"text": ...}) and also carries the structured event and the node name,
-// so generic receivers can use it too.
 type Alerter struct {
 	URL         string
-	MinSeverity string // info | warning | error
+	MinSeverity string
 	node        string
 	queue       chan Event
-	recent      map[string]time.Time // dedupe key -> last sent
+	recent      map[string]time.Time
 	client      *http.Client
 }
 
-// alertTypes are the event types worth waking someone for; route churn and
-// interface noise stay in the log.
 var alertTypes = map[string]bool{
 	"link-state": true, "node-status": true, "daemon-change": true, "bfd-change": true, "neighbor-change": true,
 }
 
 var severityRank = map[string]int{"info": 0, "warning": 1, "error": 2}
 
-// NewAlerter starts the delivery goroutine. It never blocks the caller: when
-// the webhook is slow, alerts beyond the queue size are dropped and logged.
 func NewAlerter(url, minSeverity, node string) *Alerter {
 	a := &Alerter{URL: url, MinSeverity: minSeverity, node: node, queue: make(chan Event, 256),
 		recent: map[string]time.Time{}, client: &http.Client{Timeout: 5 * time.Second}}
@@ -42,7 +35,6 @@ func (a *Alerter) wants(e Event) bool {
 	return alertTypes[e.Type] && severityRank[e.Severity] >= severityRank[a.MinSeverity]
 }
 
-// Send queues an event if it passes the filters.
 func (a *Alerter) Send(e Event) {
 	if a == nil || !a.wants(e) {
 		return
@@ -56,7 +48,7 @@ func (a *Alerter) Send(e Event) {
 
 func (a *Alerter) run() {
 	for e := range a.queue {
-		// The same alert repeated within a minute (e.g. a flapping link) is sent once.
+
 		key := e.Subject + "|" + e.Type + "|" + e.Details
 		if last, ok := a.recent[key]; ok && e.Time.Sub(last) < time.Minute {
 			continue
