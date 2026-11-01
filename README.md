@@ -6,6 +6,17 @@ The dashboard is served at `http://<host>:8080`.
 
 Test lab: [FRR-control-plane-lab](https://github.com/jdmldm1/FRR-control-plane-lab).
 
+## Screenshots
+
+| | |
+| --- | --- |
+| **Graph**: live links, ECMP, per-router detail | **Route explorer**: every candidate and why one won |
+| ![Graph](docs/screenshots/graph.png) | ![Routes](docs/screenshots/routes.png) |
+| **Links**: state, latency, loss, BFD | **Incidents**: grouped failures with replay |
+| ![Links](docs/screenshots/links.png) | ![Incidents](docs/screenshots/incidents.png) |
+| **Compare** two moments | **Mobile** |
+| ![Compare](docs/screenshots/compare.png) | <img src="docs/screenshots/mobile.png" width="240"> |
+
 ## Monitor an FRR you already run
 
 Build once (needs Go and Node), from the repo root:
