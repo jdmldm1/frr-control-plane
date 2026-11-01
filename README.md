@@ -14,8 +14,8 @@ Want to test it? Here is a quick test lab: [FRR-control-plane-lab](https://githu
 | ![Graph](docs/screenshots/graph.png) | ![Routes](docs/screenshots/routes.png) |
 | **Links**: state, latency, loss, BFD | **Incidents**: grouped failures with replay |
 | ![Links](docs/screenshots/links.png) | ![Incidents](docs/screenshots/incidents.png) |
-| **Compare** two moments | **Mobile** |
-| ![Compare](docs/screenshots/compare.png) | <img src="docs/screenshots/mobile.png" width="240"> |
+| **Compare** two moments | **Config**: running-config history with diffs |
+| ![Compare](docs/screenshots/compare.png) | ![Config](docs/screenshots/config.png) |
 
 ## Monitor an FRR you already run
 
