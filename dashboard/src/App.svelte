@@ -47,15 +47,17 @@
       {#if app.topo?.lastConvergenceMs != null}<span>last convergence <b>{app.topo.lastConvergenceMs === 0 && app.topo.convergenceTiming === "poll" ? "within 1 poll" : fmtMs(app.topo.lastConvergenceMs)}</b>
         <small class="muted" title="kernel = netlink timestamps (ms precision); poll = snapshot diffs">({app.topo.convergenceTiming})</small></span>{/if}
     </div>
-    {#if app.live?.openIncidents}
-      <button class="inc" onclick={() => (app.view = 'incidents')}>⚠ {app.live.openIncidents} open incident{app.live.openIncidents > 1 ? 's' : ''}</button>
-    {/if}
-    {#if app.replay}
-      <span class="replaying">REPLAY</span>
-    {:else}
-      <button onclick={() => startReplay(null)} title="scrub through the last hour as this node saw it">⏮ replay</button>
-    {/if}
-    <span class="conn" class:ok={app.connected}>{app.connected ? 'live' : 'reconnecting…'}</span>
+    <div class="actions">
+      {#if app.live?.openIncidents}
+        <button class="inc" onclick={() => (app.view = 'incidents')}>⚠ {app.live.openIncidents} open incident{app.live.openIncidents > 1 ? 's' : ''}</button>
+      {/if}
+      {#if app.replay}
+        <span class="replaying">REPLAY</span>
+      {:else}
+        <button onclick={() => startReplay(null)} title="scrub through the last hour as this node saw it">⏮ replay</button>
+      {/if}
+      <span class="conn" class:ok={app.connected}>{app.connected ? 'live' : 'reconnecting…'}</span>
+    </div>
   </header>
 
   <nav>
@@ -120,8 +122,9 @@
   header {
     display: flex;
     align-items: center;
-    gap: 24px;
-    padding: 10px 16px;
+    justify-content: space-between;
+    gap: 48px;
+    padding: 14px 24px;
     background: #0b1222;
     border-bottom: 1px solid #1e293b;
   }
@@ -141,10 +144,16 @@
   }
   .stats {
     display: flex;
-    gap: 20px;
+    justify-content: center;
+    gap: 48px;
     flex: 1;
     flex-wrap: wrap;
     font-size: 13px;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 20px;
   }
   .pill {
     color: #0f172a;

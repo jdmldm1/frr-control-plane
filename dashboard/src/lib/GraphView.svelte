@@ -32,7 +32,7 @@
       selector: 'edge',
       style: {
         'curve-style': 'bezier',
-        'control-point-step-size': 28,
+        'control-point-step-size': 40,
         width: 'data(width)',
         'line-color': 'data(color)',
         'target-arrow-color': 'data(color)',
@@ -110,6 +110,8 @@
     const sel = app.selected;
     const want = new Set();
 
+    const neighbors = new Set(links.filter((l) => l.seen === 'local').flatMap((l) => [l.source, l.target]));
+
     cy.batch(() => {
       for (const n of nodes) {
         want.add(n.id);
@@ -118,7 +120,7 @@
           : n.probeLatencyMs != null
             ? `${n.id}\n${fmtMs(n.probeLatencyMs)}`
             : n.id;
-        const data = { id: n.id, self: n.self, label, color: stateColor[n.status] ?? '#6b7280' };
+        const data = { id: n.id, self: n.self, label, ring: ringOf(n, neighbors), color: stateColor[n.status] ?? '#6b7280' };
         const el = cy.getElementById(n.id);
         if (el.empty()) cy.add({ group: 'nodes', data });
         else el.data(data);
@@ -163,18 +165,57 @@
     const key = nodes.map((n) => n.id).join(',');
     if (key !== layoutKey) {
       layoutKey = key;
-      cy.layout({ name: 'cose', animate: false, padding: 60, idealEdgeLength: () => 160 }).run();
-      if (cy.zoom() > 1.2) {
-        cy.zoom(1.2);
-        cy.center();
-      }
+      spread();
+    }
+  }
+
+  const ringOf = (n, neighbors) => (n.self ? 0 : neighbors.has(n.id) ? 1 : 2);
+
+  const TAU = 2 * Math.PI;
+
+  function ringPositions() {
+    const rings = [[], [], []];
+    cy.nodes().forEach((n) => rings[n.data('ring')].push(n));
+    const positions = {};
+    rings.forEach((members, level) => {
+      members.sort((a, b) => a.id().localeCompare(b.id()));
+      const radius = level * 240 + Math.max(0, members.length - 4) * 30;
+      const step = TAU / (members.length + (members.length < 4 ? 1 : 0));
+      const start = Math.PI / 6 + level * 0.5 + (level === 2 ? step / 2 : 0);
+      members.forEach((n, i) => {
+        const angle = start + i * step;
+        positions[n.id()] = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+      });
+    });
+    return positions;
+  }
+
+  function spread() {
+    const positions = ringPositions();
+    cy.layout({ name: 'preset', positions: (n) => positions[n.id()], fit: true, padding: 90 }).run();
+    if (cy.zoom() > 1.2) {
+      cy.zoom(1.2);
+      cy.center();
     }
   }
 </script>
 
-<div class="graph" bind:this={container}></div>
+<div class="wrap">
+  <div class="graph" bind:this={container}></div>
+  <button class="spread" onclick={spread} title="re-run the layout to spread the routers out">⟳ spread nodes</button>
+</div>
 
 <style>
+  .wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .spread {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+  }
   .graph {
     width: 100%;
     height: 100%;
