@@ -74,6 +74,8 @@ func TestRealFRR(t *testing.T) {
 		time.Sleep(3 * time.Second)
 	}
 	if !converged(snap) {
+		logs, _ := exec.Command("docker", "logs", "--tail", "60", first).CombinedOutput()
+		t.Logf("%s logs:\n%s", first, logs)
 		t.Fatalf("%s never converged: ospf=%+v bgp=%+v isis=%+v errors=%v", image, snap.OSPFNeighbors, snap.BGPPeers, snap.ISISNeighbors, snap.Errors)
 	}
 	t.Logf("%s reports FRR %s with daemons %v", image, snap.Version, snap.Daemons)
