@@ -95,3 +95,17 @@ func TestCommandWrapper(t *testing.T) {
 		}
 	}
 }
+
+func TestParseBGPNeighborDetail(t *testing.T) {
+	info, err := ParseBGPNeighbors(read(t, "bgp-neighbors-detail.json"))
+	if err != nil || len(info) != 1 {
+		t.Fatalf("info=%v err=%v", info, err)
+	}
+	d := info["172.21.0.12"].Detail
+	if d.LocalAS != 65001 || !d.External || d.HoldSec != 180 || d.KeepaliveSec != 60 {
+		t.Errorf("timers and AS: %+v", d)
+	}
+	if d.PrefixesAccepted != 1 || d.PrefixesSent != 2 || d.ConnectionsDropped != 1 || d.LastResetReason == "" || d.NotificationsReceived != 2 {
+		t.Errorf("counters: %+v", d)
+	}
+}

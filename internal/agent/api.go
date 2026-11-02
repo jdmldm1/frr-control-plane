@@ -69,6 +69,8 @@ func Handler(s *Store, static fs.FS) http.Handler {
 
 	get("/api/v1/routes", func(r *http.Request) (any, error) { return s.RoutePrefixes(r.URL.Query().Get("vrf")), nil })
 	get("/api/v1/protocols", func(r *http.Request) (any, error) { return s.Protocols(), nil })
+	get("/api/v1/capacity", func(r *http.Request) (any, error) { return s.Capacity(), nil })
+	get("/api/v1/hints", func(r *http.Request) (any, error) { return s.Hints(), nil })
 	get("/api/v1/vrfs", func(r *http.Request) (any, error) { return s.VRFs(), nil })
 	get("/api/v1/routes/lookup", func(r *http.Request) (any, error) {
 		lookup, ok := s.RouteLookup(r.URL.Query().Get("q"), r.URL.Query().Get("vrf"))

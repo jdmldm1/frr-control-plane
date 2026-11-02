@@ -60,6 +60,14 @@
         <span>BFD detects in</span><b>{link.bfd.detectMs} ms <small class="muted">({link.bfd.txMs}/{link.bfd.rxMs} ms × {link.bfd.multiplier})</small></b>
         {#if link.bfd.uptimeSec}<span>BFD uptime</span><b>{fmtDur(link.bfd.uptimeSec)}</b>{/if}
       {/if}
+      {#if link.bgp}
+        <span>BGP AS</span><b>{link.bgp.localAs}{link.bgp.external ? ' (eBGP)' : ' (iBGP)'}</b>
+        <span>Prefixes</span><b>{link.bgp.prefixesAccepted} received · {link.bgp.prefixesSent} sent</b>
+        <span>Timers</span><b>hold {link.bgp.holdSec}s · keepalive {link.bgp.keepaliveSec}s</b>
+        <span>Established</span><b>{link.bgp.connectionsEstablished}× · dropped {link.bgp.connectionsDropped}×</b>
+        {#if link.bgp.lastResetReason}<span>Last reset</span><b>{link.bgp.lastResetReason}</b>{/if}
+        <span>Notifications</span><b>{link.bgp.notificationsReceived} received · {link.bgp.notificationsSent} sent</b>
+      {/if}
       {#if link.note}<span>Note</span><b>{link.note}</b>{/if}
       <span>Throughput</span><b>{fmtBps(link.throughputBps)}</b>
       <span>Session uptime</span><b>{fmtDur(link.uptimeSec)}</b>

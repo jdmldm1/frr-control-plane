@@ -74,6 +74,38 @@ func ParseBGPRoutes(data []byte) ([]model.BGPRoute, error) {
 type BGPNeighborInfo struct {
 	RouterID string
 	Hostname string
+	Detail   model.BGPDetail
+}
+
+type rawBGPNeighbor struct {
+	RemoteRouterID string `json:"remoteRouterId"`
+	Hostname       string `json:"hostname"`
+	LocalAS        int64  `json:"localAs"`
+	External       bool   `json:"nbrExternalLink"`
+	HoldMs         int    `json:"bgpTimerHoldTimeMsecs"`
+	KeepaliveMs    int    `json:"bgpTimerKeepAliveIntervalMsecs"`
+	Established    int    `json:"connectionsEstablished"`
+	Dropped        int    `json:"connectionsDropped"`
+	LastResetDueTo string `json:"lastResetDueTo"`
+	MessageStats   struct {
+		NotificationsSent     int `json:"notificationsSent"`
+		NotificationsReceived int `json:"notificationsRecv"`
+	} `json:"messageStats"`
+	AddressFamilies map[string]struct {
+		Accepted int `json:"acceptedPrefixCounter"`
+		Sent     int `json:"sentPrefixCounter"`
+	} `json:"addressFamilyInfo"`
+}
+
+func (n rawBGPNeighbor) detail() model.BGPDetail {
+	d := model.BGPDetail{LocalAS: n.LocalAS, External: n.External, HoldSec: n.HoldMs / 1000, KeepaliveSec: n.KeepaliveMs / 1000,
+		ConnectionsEstablished: n.Established, ConnectionsDropped: n.Dropped, LastResetReason: n.LastResetDueTo,
+		NotificationsSent: n.MessageStats.NotificationsSent, NotificationsReceived: n.MessageStats.NotificationsReceived}
+	for _, af := range n.AddressFamilies {
+		d.PrefixesAccepted += af.Accepted
+		d.PrefixesSent += af.Sent
+	}
+	return d
 }
 
 func ParseBGPNeighbors(data []byte) (map[string]BGPNeighborInfo, error) {
@@ -83,15 +115,12 @@ func ParseBGPNeighbors(data []byte) (map[string]BGPNeighborInfo, error) {
 	}
 	out := map[string]BGPNeighborInfo{}
 	for addr, v := range raw {
-		var n struct {
-			RemoteRouterID string `json:"remoteRouterId"`
-			Hostname       string `json:"hostname"`
-		}
+		var n rawBGPNeighbor
 		if json.Unmarshal(v, &n) == nil && (n.RemoteRouterID != "" || n.Hostname != "") {
 			if n.RemoteRouterID == "0.0.0.0" {
 				n.RemoteRouterID = ""
 			}
-			out[addr] = BGPNeighborInfo{RouterID: n.RemoteRouterID, Hostname: n.Hostname}
+			out[addr] = BGPNeighborInfo{RouterID: n.RemoteRouterID, Hostname: n.Hostname, Detail: n.detail()}
 		}
 	}
 	return out, nil

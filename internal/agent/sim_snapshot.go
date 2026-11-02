@@ -44,7 +44,7 @@ func (sim *Simulator) addAttachedLinks(s *model.Snapshot, i int, now time.Time) 
 			ospfCost = l.cost
 		}
 		s.Interfaces = append(s.Interfaces, model.Interface{Name: ifname, Up: !l.down, MTU: 1500, Addresses: []string{local + "/24"},
-			OSPFCost: ospfCost, TxBytes: sent, RxBytes: received, TxPackets: sent / 1200, RxPackets: received / 1200})
+			OSPFCost: ospfCost, SpeedMbps: 1000, TxBytes: sent, RxBytes: received, TxPackets: sent / 1200, RxPackets: received / 1200})
 		if !l.down {
 			s.Routes = append(s.Routes, model.Route{Prefix: fmt.Sprintf("10.10.%d.0/24", l.subnet), Protocol: "connected",
 				Selected: true, Interface: ifname, Connected: true})

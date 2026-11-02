@@ -44,6 +44,7 @@ type Interface struct {
 	Name      string   `json:"name"`
 	Up        bool     `json:"up"`
 	MTU       int      `json:"mtu"`
+	SpeedMbps int      `json:"speedMbps,omitempty"`
 	Addresses []string `json:"addresses"`
 	OSPFCost  int      `json:"ospfCost,omitempty"`
 	RxBytes   uint64   `json:"rxBytes"`
@@ -120,16 +121,31 @@ type OSPFNetworkLSA struct {
 }
 
 type BGPPeer struct {
-	Address          string  `json:"address"`
-	RouterID         string  `json:"routerId,omitempty"`
-	Hostname         string  `json:"hostname,omitempty"`
-	RemoteAS         int64   `json:"remoteAs"`
-	State            string  `json:"state"`
-	PrefixesReceived int     `json:"prefixesReceived"`
-	UptimeSec        float64 `json:"uptimeSec"`
+	Address          string     `json:"address"`
+	RouterID         string     `json:"routerId,omitempty"`
+	Hostname         string     `json:"hostname,omitempty"`
+	RemoteAS         int64      `json:"remoteAs"`
+	State            string     `json:"state"`
+	PrefixesReceived int        `json:"prefixesReceived"`
+	UptimeSec        float64    `json:"uptimeSec"`
+	Detail           *BGPDetail `json:"detail,omitempty"`
 }
 
 func (p BGPPeer) Established() bool { return p.State == "Established" }
+
+type BGPDetail struct {
+	LocalAS                int64  `json:"localAs"`
+	External               bool   `json:"external"`
+	HoldSec                int    `json:"holdSec"`
+	KeepaliveSec           int    `json:"keepaliveSec"`
+	ConnectionsEstablished int    `json:"connectionsEstablished"`
+	ConnectionsDropped     int    `json:"connectionsDropped"`
+	LastResetReason        string `json:"lastResetReason,omitempty"`
+	PrefixesAccepted       int    `json:"prefixesAccepted"`
+	PrefixesSent           int    `json:"prefixesSent"`
+	NotificationsSent      int    `json:"notificationsSent"`
+	NotificationsReceived  int    `json:"notificationsReceived"`
+}
 
 type BGPRoute struct {
 	Prefix  string `json:"prefix"`

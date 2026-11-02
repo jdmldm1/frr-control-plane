@@ -140,3 +140,46 @@ func TestTableSessionsBecomeLinksAndEvents(t *testing.T) {
 		t.Fatalf("protocols = %+v", p)
 	}
 }
+
+func TestHintsExplainStuckSessions(t *testing.T) {
+	s := NewStore(DefaultConfig(), "isis1")
+	snap := isisSnapshot(nil)
+	snap.OSPFNeighbors = []model.OSPFNeighbor{{RouterID: "10.9.0.2", State: "ExStart/DR", Address: "172.21.0.3", Interface: "eth0"}}
+	snap.BGPPeers = []model.BGPPeer{{Address: "172.21.0.4", State: "Active"}}
+	snap.BFDPeers = []model.BFDPeer{{Peer: "172.21.0.3", TxMs: 100, Multiplier: 3, RemoteTxMs: 500, RemoteMultiplier: 5}}
+	snap.Interfaces[0].RxErrors = 7
+	s.Ingest(snap)
+
+	var all strings.Builder
+	for _, h := range s.Hints() {
+		all.WriteString(h.Message + "\n")
+	}
+	for _, want := range []string{"MTU mismatch", "TCP session is not coming up", "BFD timers differ", "7 packet errors"} {
+		if !strings.Contains(all.String(), want) {
+			t.Errorf("no hint mentioning %q in:\n%s", want, all.String())
+		}
+	}
+}
+
+func TestCapacityRanksInterfacesByLoad(t *testing.T) {
+	s := NewStore(DefaultConfig(), "isis1")
+	first := isisSnapshot(nil)
+	first.Interfaces = []model.Interface{{Name: "eth0", Up: true, SpeedMbps: 1000}, {Name: "eth1", Up: true, SpeedMbps: 10000}}
+	s.Ingest(first)
+
+	second := first
+	second.Timestamp = first.Timestamp.Add(time.Second)
+	second.Interfaces = []model.Interface{
+		{Name: "eth0", Up: true, SpeedMbps: 1000, TxBytes: 12_500_000},
+		{Name: "eth1", Up: true, SpeedMbps: 10000, TxBytes: 25_000_000},
+	}
+	s.Ingest(second)
+
+	loads := s.Capacity()
+	if loads[0].Name != "eth1" || loads[0].TxBps != 200e6 || loads[0].UtilizationPct != 2 {
+		t.Fatalf("busiest = %+v", loads[0])
+	}
+	if loads[1].Name != "eth0" || loads[1].UtilizationPct != 10 || loads[1].PeakBps != 100e6 {
+		t.Fatalf("second = %+v", loads[1])
+	}
+}

@@ -20,6 +20,7 @@ type adjacency struct {
 	uptime                   float64
 	ifname                   string
 	bfd                      *model.BFDPeer
+	bgp                      *model.BGPDetail
 }
 
 func (v *view) add(l LinkView) {
@@ -135,7 +136,7 @@ func (v *view) addLocal(a adjacency) {
 
 	self, peer := v.s.self, v.name(a.peerRID)
 	out := LinkView{ID: linkID(self, peer, a.proto), Source: self, Target: peer, Protocol: a.proto, Seen: SeenLocal,
-		Cost: a.cost, Interface: a.ifname, PeerAddress: a.peerAddr, UptimeSec: a.uptime, BFD: bfd, Note: a.note,
+		Cost: a.cost, Interface: a.ifname, PeerAddress: a.peerAddr, UptimeSec: a.uptime, BFD: bfd, BGP: a.bgp, Note: a.note,
 		ThroughputBps: v.s.txBps[a.ifname]}
 	in := out
 	in.ID, in.Source, in.Target = linkID(peer, self, a.proto), peer, self
@@ -255,7 +256,7 @@ func (v *view) bgpAdjacencies() {
 			proto = "bgp6"
 		}
 		v.addLocal(adjacency{peerAddr: p.Address, peerRID: p.RouterID, proto: proto, up: p.Established(), reason: reason,
-			cost: v.s.cfg.BGPCost, uptime: p.UptimeSec, bfd: v.bfdFor(p.Address, "")})
+			cost: v.s.cfg.BGPCost, uptime: p.UptimeSec, bfd: v.bfdFor(p.Address, ""), bgp: p.Detail})
 	}
 }
 

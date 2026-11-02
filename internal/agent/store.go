@@ -28,6 +28,7 @@ type Store struct {
 	received time.Time
 	txBps    map[string]float64
 	rxBps    map[string]float64
+	peakBps  map[string]float64
 
 	topo      Topology
 	links     map[string]*linkState
@@ -67,7 +68,7 @@ type Store struct {
 func NewStore(cfg Config, self string) *Store {
 	return &Store{
 		cfg: cfg, self: self, now: time.Now,
-		links: map[string]*linkState{}, known: map[string]*knownRouter{}, answered: map[string]bool{},
+		links: map[string]*linkState{}, known: map[string]*knownRouter{}, peakBps: map[string]float64{}, answered: map[string]bool{},
 		byCost: graph.New(), byLatency: graph.New(),
 		nodeHist: map[string]*ring[NodeSample]{}, linkHist: map[string]*ring[LinkSample]{},
 		frames:     newRing[Topology](cfg.HistorySize),
@@ -122,6 +123,7 @@ func (s *Store) Ingest(snap model.Snapshot) {
 		s.trackConfig(snap.Config, now)
 		s.diffSnapshots(s.snap, &snap)
 		s.txBps, s.rxBps = rates(s.snap, &snap)
+		s.trackPeaks()
 	}
 	for _, p := range snap.Probes {
 		if p.Received > 0 {

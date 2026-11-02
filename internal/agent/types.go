@@ -61,26 +61,27 @@ type RouteInfo struct {
 }
 
 type LinkView struct {
-	ID            string    `json:"id"`
-	Source        string    `json:"source"`
-	Target        string    `json:"target"`
-	Protocol      string    `json:"protocol"`
-	Seen          string    `json:"seen"`
-	State         string    `json:"state"`
-	Reason        string    `json:"reason,omitempty"`
-	Cost          float64   `json:"cost"`
-	LatencyMs     *float64  `json:"latencyMs,omitempty"`
-	OneWayMs      *float64  `json:"oneWayMs,omitempty"`
-	JitterMs      *float64  `json:"jitterMs,omitempty"`
-	LossPct       *float64  `json:"lossPct,omitempty"`
-	ThroughputBps float64   `json:"throughputBps"`
-	BFD           *BFDInfo  `json:"bfd,omitempty"`
-	Note          string    `json:"note,omitempty"`
-	Interface     string    `json:"interface,omitempty"`
-	PeerAddress   string    `json:"peerAddress,omitempty"`
-	UptimeSec     float64   `json:"uptimeSec,omitempty"`
-	Flaps         int       `json:"flaps"`
-	LastChange    time.Time `json:"lastChange"`
+	ID            string           `json:"id"`
+	Source        string           `json:"source"`
+	Target        string           `json:"target"`
+	Protocol      string           `json:"protocol"`
+	Seen          string           `json:"seen"`
+	State         string           `json:"state"`
+	Reason        string           `json:"reason,omitempty"`
+	Cost          float64          `json:"cost"`
+	LatencyMs     *float64         `json:"latencyMs,omitempty"`
+	OneWayMs      *float64         `json:"oneWayMs,omitempty"`
+	JitterMs      *float64         `json:"jitterMs,omitempty"`
+	LossPct       *float64         `json:"lossPct,omitempty"`
+	ThroughputBps float64          `json:"throughputBps"`
+	BFD           *BFDInfo         `json:"bfd,omitempty"`
+	BGP           *model.BGPDetail `json:"bgp,omitempty"`
+	Note          string           `json:"note,omitempty"`
+	Interface     string           `json:"interface,omitempty"`
+	PeerAddress   string           `json:"peerAddress,omitempty"`
+	UptimeSec     float64          `json:"uptimeSec,omitempty"`
+	Flaps         int              `json:"flaps"`
+	LastChange    time.Time        `json:"lastChange"`
 }
 
 type Topology struct {

@@ -141,6 +141,10 @@ func (c *Collector) applySlow(s *model.Snapshot) {
 	for i := range s.BGPPeers {
 		identity := sl.bgpIdentity[s.BGPPeers[i].Address]
 		s.BGPPeers[i].RouterID, s.BGPPeers[i].Hostname = identity.RouterID, identity.Hostname
+		if identity.RouterID != "" || identity.Hostname != "" {
+			detail := identity.Detail
+			s.BGPPeers[i].Detail = &detail
+		}
 	}
 	s.OSPFRouters, s.OSPFNetworks, s.OSPFLSACount = sl.ospfRouters, sl.ospfNetworks, sl.ospfLSAs
 	s.OSPF6Prefixes, s.BGPRoutes, s.ISISRouters = sl.ospf6Prefixes, sl.bgpRoutes, sl.isisRouters
@@ -235,6 +239,18 @@ func localAddrFor(ifs []model.Interface, peer string) string {
 	return ""
 }
 
+func (c *Collector) linkSpeed(dev string) int {
+	b, err := os.ReadFile(filepath.Join(c.SysfsRoot, dev, "speed"))
+	if err != nil {
+		return 0
+	}
+	mbps, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || mbps < 0 {
+		return 0
+	}
+	return mbps
+}
+
 func (c *Collector) fillSysfsCounters(ifs []model.Interface) {
 	read := func(dev, name string) uint64 {
 		b, err := os.ReadFile(filepath.Join(c.SysfsRoot, dev, "statistics", name))
@@ -246,6 +262,7 @@ func (c *Collector) fillSysfsCounters(ifs []model.Interface) {
 	}
 	for i := range ifs {
 		f := &ifs[i]
+		f.SpeedMbps = c.linkSpeed(f.Name)
 		if f.RxBytes != 0 || f.TxBytes != 0 {
 			continue
 		}
