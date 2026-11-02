@@ -10,11 +10,11 @@ import (
 )
 
 type options struct {
-	node, addr, static, vtysh, vtySocket, authToken, readToken, peers, peerToken, sysfs, historyDB string
-	alerts                                                                                         alertOptions
-	interval, retention, replayRetention                                                           time.Duration
-	echoPort, slowEvery                                                                            int
-	once, simulate, chaos, oneWay                                                                  bool
+	node, addr, static, vtysh, vtySocket, authToken, readToken, sysfs, historyDB string
+	alerts                                                                       alertOptions
+	interval, retention, replayRetention                                         time.Duration
+	echoPort, slowEvery                                                          int
+	once, simulate, chaos, oneWay                                                bool
 }
 
 func parseFlags() (options, agent.Config) {
@@ -30,8 +30,6 @@ func parseFlags() (options, agent.Config) {
 	flag.StringVar(&o.readToken, "read-token", env("READ_TOKEN", ""), "token that may only read; needs -auth-token")
 	flag.StringVar(&o.sysfs, "sysfs", env("SYSFS_NET", "/sys/class/net"), "sysfs net directory for interface counters; empty disables")
 	flag.StringVar(&o.historyDB, "history-db", env("HISTORY_DB", ""), "SQLite file for persistent history; empty keeps it in memory")
-	flag.StringVar(&o.peers, "peers", env("PEERS", ""), "comma-separated URLs of other nodes' dashboards, listed on the fleet page")
-	flag.StringVar(&o.peerToken, "peer-token", env("PEER_TOKEN", ""), "bearer token for reading the peers")
 	o.alerts.register()
 	flag.DurationVar(&o.interval, "interval", envDuration("INTERVAL", 2*time.Second), "polling interval")
 	flag.DurationVar(&o.retention, "retention", envDuration("RETENTION", 7*24*time.Hour), "how long history is kept")

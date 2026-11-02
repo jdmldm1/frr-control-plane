@@ -9,7 +9,6 @@
     ['g l', 'links'],
     ['g o', 'protocols'],
     ['g u', 'capacity'],
-    ['g f', 'fleet'],
     ['g p', 'route explorer'],
     ['g d', 'compare two moments'],
     ['g c', 'config history'],

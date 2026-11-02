@@ -128,7 +128,7 @@ Not covered: multiple OSPF instances (`ospfd -n`), OSPFv3 loopbacks of routers i
 
 ## Features
 
-Graph with animated traffic, reachability, links, protocols and capacity pages, shortest paths, traceroute, route explorer with route history, incidents, replay, compare two moments, "what changed" per router or link, troubleshooting hints, config history with a baseline, drift alerts and a revert plan, markdown reports, and a fleet page that lists other nodes. Press `/` to search, `?` for shortcuts.
+Graph with animated traffic, reachability, links, protocols and capacity pages, shortest paths, traceroute, route explorer with route history, incidents, replay, compare two moments, "what changed" per router or link, troubleshooting hints, config history with a baseline, drift alerts and a revert plan, markdown reports. Press `/` to search, `?` for shortcuts.
 
 ## Alerts
 
@@ -146,15 +146,13 @@ Events of the types in `ALERT_TYPES` (default: link, node, daemon, BFD, neighbor
 
 `AUTH_TOKEN` is required on every API call (the dashboard asks once). `READ_TOKEN` additionally allows read-only access: it cannot set a baseline or run traceroute. Put the dashboard behind your own proxy for SSO.
 
-`PEERS=http://a:8080,http://b:8080` (with `PEER_TOKEN` if they need one) fills the **Fleet** page with one card per node.
-
 ## Configuration
 
 Flags or environment variables; see `agent -h`. Common: `VTY_SOCKET`, `HISTORY_DB` (persist history), `INTERVAL`, `SLOW_EVERY`. Tables above 20,000 routes refresh every `SLOW_EVERY` polls.
 
 ## API
 
-`/api/v1/` `topology` · `stream` (SSE) · `nodes/{id}` · `links/history` · `path` · `reachability` · `protocols` · `capacity` · `hints` · `fleet` · `events` (`q=` searches) · `incidents` · `vrfs` · `routes` · `routes/lookup` · `changes` · `trace` · `report` · `replay/frames` · `replay/at` · `config/versions` · `config/diff` · `config/baseline`
+`/api/v1/` `topology` · `stream` (SSE) · `nodes/{id}` · `links/history` · `path` · `reachability` · `protocols` · `capacity` · `hints` · `events` (`q=` searches) · `incidents` · `vrfs` · `routes` · `routes/lookup` · `changes` · `trace` · `report` · `replay/frames` · `replay/at` · `config/versions` · `config/diff` · `config/baseline`
 
 ## Test
 

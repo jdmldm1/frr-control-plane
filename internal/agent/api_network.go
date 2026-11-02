@@ -15,7 +15,6 @@ func (a *api) networkRoutes() {
 	a.get("/api/v1/protocols", func(r *http.Request) (any, error) { return s.Protocols(), nil })
 	a.get("/api/v1/capacity", func(r *http.Request) (any, error) { return s.Capacity(), nil })
 	a.get("/api/v1/hints", func(r *http.Request) (any, error) { return s.Hints(), nil })
-	a.get("/api/v1/fleet", func(r *http.Request) (any, error) { return s.fleet.Statuses(), nil })
 	a.get("/api/v1/incidents", func(r *http.Request) (any, error) { return s.Incidents(intParam(r, "limit", 50)), nil })
 
 	a.get("/api/v1/nodes/{id}", func(r *http.Request) (any, error) {

@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -45,12 +44,6 @@ func main() {
 	}
 	if alerter := o.alerts.build(o.node); alerter != nil {
 		store.UseAlerter(alerter)
-	}
-
-	if o.peers != "" {
-		fleet := agent.NewFleet(strings.Split(o.peers, ","), o.peerToken)
-		store.UseFleet(fleet)
-		go fleet.Run(ctx)
 	}
 
 	mux := http.NewServeMux()

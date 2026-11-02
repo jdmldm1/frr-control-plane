@@ -1,4 +1,4 @@
-export const views = ['graph', 'incidents', 'reachability', 'links', 'protocols', 'capacity', 'routes', 'compare', 'config', 'events', 'fleet'];
+export const views = ['graph', 'incidents', 'reachability', 'links', 'protocols', 'capacity', 'routes', 'compare', 'config', 'events'];
 
 function initialView() {
   const hash = location.hash.slice(1);
