@@ -50,8 +50,17 @@ func collect(name string) model.Snapshot {
 func converged(s model.Snapshot) bool {
 	ospf := len(s.OSPFNeighbors) == 1 && s.OSPFNeighbors[0].Full()
 	bgp := len(s.BGPPeers) == 1 && s.BGPPeers[0].Established()
-	isis := len(s.ISISNeighbors) == 1 && s.ISISNeighbors[0].Up()
+	isis := len(s.ISISNeighbors) == 1 && s.ISISNeighbors[0].Up() && knowsISISRouter(s, s.ISISNeighbors[0].System)
 	return ospf && bgp && isis
+}
+
+func knowsISISRouter(s model.Snapshot, hostname string) bool {
+	for _, r := range s.ISISRouters {
+		if r.Hostname == hostname && r.RouterID != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func TestRealFRR(t *testing.T) {
