@@ -181,7 +181,7 @@ func TestAlertWebhook(t *testing.T) {
 	defer srv.Close()
 
 	s := NewStore(DefaultConfig(), "frr-control-plane")
-	s.UseAlerter(NewAlerter(srv.URL, "warning", "frr-control-plane"))
+	s.UseAlerter(NewAlerter("frr-control-plane", AlertRules{MinSeverity: "warning"}, NewWebhook(srv.URL)))
 	s.Ingest(labSnapshotA(time.Now()))
 	snap := labSnapshotA(time.Now())
 	snap.BFDPeers[0].Status = "down"

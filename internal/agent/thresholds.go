@@ -10,8 +10,9 @@ type Config struct {
 
 	DownLossPct float64 `json:"downLossPct"`
 
-	BGPCost    float64 `json:"bgpCost"`
-	StaticCost float64 `json:"staticCost"`
+	BGPPrefixDropPct float64 `json:"bgpPrefixDropPct"`
+	BGPCost          float64 `json:"bgpCost"`
+	StaticCost       float64 `json:"staticCost"`
 
 	ForgetAfter time.Duration `json:"-"`
 
@@ -23,6 +24,6 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		DegradedLatencyMs: 50, DegradedLossPct: 2, DownLossPct: 50, DegradedE2ELatencyMs: 150,
-		BGPCost: 10, StaticCost: 10, ForgetAfter: 10 * time.Minute, HistorySize: 300, MaxEvents: 1000,
+		BGPPrefixDropPct: 20, BGPCost: 10, StaticCost: 10, ForgetAfter: 10 * time.Minute, HistorySize: 300, MaxEvents: 1000,
 	}
 }

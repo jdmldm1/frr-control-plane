@@ -21,10 +21,11 @@ import (
 const traceMaxHops = 12
 
 type options struct {
-	node, addr, static, vtysh, vtySocket, authToken, sysfs, historyDB, webhook, alertSeverity string
-	interval, retention, replayRetention                                                      time.Duration
-	echoPort, slowEvery                                                                       int
-	once, simulate, chaos, oneWay                                                             bool
+	node, addr, static, vtysh, vtySocket, authToken, sysfs, historyDB string
+	alerts                                                            alertOptions
+	interval, retention, replayRetention                              time.Duration
+	echoPort, slowEvery                                               int
+	once, simulate, chaos, oneWay                                     bool
 }
 
 func parseFlags() (options, agent.Config) {
@@ -39,8 +40,7 @@ func parseFlags() (options, agent.Config) {
 	flag.StringVar(&o.authToken, "auth-token", env("AUTH_TOKEN", ""), "require this bearer token (or ?token=) on every request; empty disables")
 	flag.StringVar(&o.sysfs, "sysfs", env("SYSFS_NET", "/sys/class/net"), "sysfs net directory for interface counters; empty disables")
 	flag.StringVar(&o.historyDB, "history-db", env("HISTORY_DB", ""), "SQLite file for persistent history; empty keeps it in memory")
-	flag.StringVar(&o.webhook, "alert-webhook", env("ALERT_WEBHOOK", ""), "Slack-compatible webhook for alerts; empty disables")
-	flag.StringVar(&o.alertSeverity, "alert-min-severity", env("ALERT_MIN_SEVERITY", "warning"), "lowest severity to alert on: info, warning, error")
+	o.alerts.register()
 	flag.DurationVar(&o.interval, "interval", envDuration("INTERVAL", 2*time.Second), "polling interval")
 	flag.DurationVar(&o.retention, "retention", envDuration("RETENTION", 7*24*time.Hour), "how long history is kept")
 	flag.DurationVar(&o.replayRetention, "replay-retention", envDuration("REPLAY_RETENTION", 6*time.Hour), "how long replay frames are kept")
@@ -55,6 +55,7 @@ func parseFlags() (options, agent.Config) {
 	flag.Float64Var(&cfg.DegradedLossPct, "degraded-loss-pct", cfg.DegradedLossPct, "link degraded above this probe loss")
 	flag.Float64Var(&cfg.DegradedE2ELatencyMs, "degraded-e2e-latency-ms", cfg.DegradedE2ELatencyMs, "remote router degraded above this end-to-end RTT")
 	flag.Float64Var(&cfg.DownLossPct, "down-loss-pct", cfg.DownLossPct, "link down at or above this probe loss")
+	flag.Float64Var(&cfg.BGPPrefixDropPct, "bgp-prefix-drop-pct", cfg.BGPPrefixDropPct, "raise bgp-prefix-drop when a peer loses this share of its prefixes")
 	flag.Float64Var(&cfg.BGPCost, "bgp-cost", cfg.BGPCost, "path cost of a BGP link")
 	flag.Float64Var(&cfg.StaticCost, "static-cost", cfg.StaticCost, "path cost of a static link")
 	flag.IntVar(&cfg.HistorySize, "history", cfg.HistorySize, "in-memory samples per node and link")
@@ -86,8 +87,8 @@ func main() {
 	if o.historyDB != "" {
 		defer useHistory(store, o)()
 	}
-	if o.webhook != "" {
-		store.UseAlerter(agent.NewAlerter(o.webhook, o.alertSeverity, o.node))
+	if alerter := o.alerts.build(o.node); alerter != nil {
+		store.UseAlerter(alerter)
 	}
 
 	mux := http.NewServeMux()

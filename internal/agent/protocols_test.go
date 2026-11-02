@@ -183,3 +183,22 @@ func TestCapacityRanksInterfacesByLoad(t *testing.T) {
 		t.Fatalf("second = %+v", loads[1])
 	}
 }
+
+func TestBGPPrefixDropRaisesAlertEvent(t *testing.T) {
+	s := NewStore(DefaultConfig(), "isis1")
+	before := isisSnapshot(nil)
+	before.BGPPeers = []model.BGPPeer{{Address: "172.21.0.4", State: "Established", PrefixesReceived: 100}}
+	s.Ingest(before)
+
+	after := isisSnapshot(nil)
+	after.Timestamp = before.Timestamp.Add(2 * time.Second)
+	after.BGPPeers = []model.BGPPeer{{Address: "172.21.0.4", State: "Established", PrefixesReceived: 60}}
+	s.Ingest(after)
+
+	for _, e := range s.Events(50, "") {
+		if e.Type == "bgp-prefix-drop" && strings.Contains(e.Details, "100 to 60") {
+			return
+		}
+	}
+	t.Fatalf("no prefix-drop event: %+v", s.Events(50, ""))
+}

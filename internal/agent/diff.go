@@ -57,6 +57,25 @@ func (s *Store) diffNeighbors(old, cur *model.Snapshot) {
 	}
 }
 
+const bgpPrefixDropMinimum = 5
+
+func (s *Store) diffBGPPrefixes(old, cur *model.Snapshot) {
+	before := map[string]int{}
+	for _, p := range old.BGPPeers {
+		before[p.Address] = p.PrefixesReceived
+	}
+	for _, p := range cur.BGPPeers {
+		was := before[p.Address]
+		if !p.Established() || was < bgpPrefixDropMinimum {
+			continue
+		}
+		if drop := 100 * float64(was-p.PrefixesReceived) / float64(was); drop >= s.cfg.BGPPrefixDropPct {
+			s.event(s.self, "node", "bgp-prefix-drop", "warning",
+				fmt.Sprintf("BGP peer %s: prefixes received fell from %d to %d (-%.0f%%)", p.Address, was, p.PrefixesReceived, drop))
+		}
+	}
+}
+
 func (s *Store) diffDaemons(old, cur *model.Snapshot) {
 	was, now := set(old.Daemons), set(cur.Daemons)
 	for d := range now {
@@ -158,6 +177,7 @@ func (s *Store) diffSnapshots(old, cur *model.Snapshot) {
 	s.diffDaemons(old, cur)
 	s.diffInterfaces(old, cur)
 	s.diffNeighbors(old, cur)
+	s.diffBGPPrefixes(old, cur)
 	s.diffBFD(old, cur)
 	if len(old.OSPFRouters) != len(cur.OSPFRouters) {
 		s.event(s.self, "node", "lsdb-change", "info", fmt.Sprintf("OSPF database now has %d routers (was %d)", len(cur.OSPFRouters), len(old.OSPFRouters)))

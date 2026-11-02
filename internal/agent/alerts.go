@@ -1,38 +1,59 @@
 package agent
 
 import (
-	"bytes"
-	"encoding/json"
-	"fmt"
 	"log"
-	"net/http"
+	"strings"
 	"time"
 )
 
-type Alerter struct {
-	URL         string
-	MinSeverity string
-	node        string
-	queue       chan Event
-	recent      map[string]time.Time
-	client      *http.Client
+type Notifier interface {
+	Name() string
+	Notify(node string, e Event) error
 }
 
-var alertTypes = map[string]bool{
-	"link-state": true, "node-status": true, "daemon-change": true, "bfd-change": true, "neighbor-change": true,
+type AlertRules struct {
+	MinSeverity string
+	Types       map[string]bool
 }
+
+var DefaultAlertTypes = []string{"link-state", "node-status", "daemon-change", "bfd-change", "neighbor-change", "bgp-prefix-drop", "config-drift"}
 
 var severityRank = map[string]int{"info": 0, "warning": 1, "error": 2}
 
-func NewAlerter(url, minSeverity, node string) *Alerter {
-	a := &Alerter{URL: url, MinSeverity: minSeverity, node: node, queue: make(chan Event, 256),
-		recent: map[string]time.Time{}, client: &http.Client{Timeout: 5 * time.Second}}
+const (
+	alertQueueSize = 256
+	alertDedupe    = time.Minute
+)
+
+func ParseAlertTypes(list string) map[string]bool {
+	types := map[string]bool{}
+	for _, t := range strings.Split(list, ",") {
+		if t = strings.TrimSpace(t); t != "" {
+			types[t] = true
+		}
+	}
+	return types
+}
+
+type Alerter struct {
+	node      string
+	rules     AlertRules
+	notifiers []Notifier
+	queue     chan Event
+	recent    map[string]time.Time
+}
+
+func NewAlerter(node string, rules AlertRules, notifiers ...Notifier) *Alerter {
+	if rules.Types == nil {
+		rules.Types = ParseAlertTypes(strings.Join(DefaultAlertTypes, ","))
+	}
+	a := &Alerter{node: node, rules: rules, notifiers: notifiers, queue: make(chan Event, alertQueueSize), recent: map[string]time.Time{}}
 	go a.run()
 	return a
 }
 
 func (a *Alerter) wants(e Event) bool {
-	return alertTypes[e.Type] && severityRank[e.Severity] >= severityRank[a.MinSeverity]
+	return a.rules.Types[e.Type] && severityRank[e.Severity] >= severityRank[a.rules.MinSeverity]
 }
 
 func (a *Alerter) Send(e Event) {
@@ -46,35 +67,29 @@ func (a *Alerter) Send(e Event) {
 	}
 }
 
+func (a *Alerter) duplicate(e Event) bool {
+	key := e.Subject + "|" + e.Type + "|" + e.Details
+	if last, seen := a.recent[key]; seen && e.Time.Sub(last) < alertDedupe {
+		return true
+	}
+	a.recent[key] = e.Time
+	for k, t := range a.recent {
+		if e.Time.Sub(t) > alertDedupe {
+			delete(a.recent, k)
+		}
+	}
+	return false
+}
+
 func (a *Alerter) run() {
 	for e := range a.queue {
-
-		key := e.Subject + "|" + e.Type + "|" + e.Details
-		if last, ok := a.recent[key]; ok && e.Time.Sub(last) < time.Minute {
+		if a.duplicate(e) {
 			continue
 		}
-		a.recent[key] = e.Time
-		if len(a.recent) > 1000 {
-			for k, t := range a.recent {
-				if e.Time.Sub(t) > time.Minute {
-					delete(a.recent, k)
-				}
+		for _, n := range a.notifiers {
+			if err := n.Notify(a.node, e); err != nil {
+				log.Printf("alert via %s: %v", n.Name(), err)
 			}
-		}
-		icon := map[string]string{"info": "ℹ️", "warning": "⚠️", "error": "🔴"}[e.Severity]
-		body, _ := json.Marshal(map[string]any{
-			"text":  fmt.Sprintf("%s [%s] %s: %s", icon, a.node, e.Subject, e.Details),
-			"node":  a.node,
-			"event": e,
-		})
-		resp, err := a.client.Post(a.URL, "application/json", bytes.NewReader(body))
-		if err != nil {
-			log.Printf("alert webhook: %v", err)
-			continue
-		}
-		resp.Body.Close()
-		if resp.StatusCode >= 300 {
-			log.Printf("alert webhook: %s", resp.Status)
 		}
 	}
 }
