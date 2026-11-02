@@ -115,7 +115,7 @@ Routers are named by BGP or IS-IS hostname, else router ID. A peer that never an
 
 ## Supported FRR
 
-Tested against real FRR 8.5, 9.1, 10.2 and 10.4 in CI. FRR 7.x works for OSPF and BGP only.
+CI runs against real FRR 9.1, 10.2 and 10.4. FRR 8.5.4 passed the same test when run by hand (its zebra stalls on the CI runners' kernel, so it is not in CI). FRR 7.x works for OSPF and BGP only.
 
 | Area | What you get |
 | --- | --- |
