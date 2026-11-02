@@ -50,7 +50,7 @@ func collect(name string) model.Snapshot {
 func converged(s model.Snapshot) bool {
 	ospf := len(s.OSPFNeighbors) == 1 && s.OSPFNeighbors[0].Full()
 	bgp := len(s.BGPPeers) == 1 && s.BGPPeers[0].Established()
-	isis := len(s.ISISNeighbors) == 1 && s.ISISNeighbors[0].Up() && knowsISISRouter(s, s.ISISNeighbors[0].System)
+	isis := len(s.ISISNeighbors) == 1 && s.ISISNeighbors[0].Up() && s.ISISNeighbors[0].Address != "" && knowsISISRouter(s, s.ISISNeighbors[0].System)
 	return ospf && bgp && isis
 }
 
@@ -121,6 +121,7 @@ func TestRealFRR(t *testing.T) {
 	}
 	for _, want := range []string{"ospf", "bgp", "isis"} {
 		if !links[want] {
+			t.Logf("isis neighbors %+v routers %+v", snap.ISISNeighbors, snap.ISISRouters)
 			t.Errorf("no local %s link in the topology; got %v", want, links)
 		}
 	}
