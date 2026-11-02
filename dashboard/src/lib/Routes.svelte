@@ -1,10 +1,12 @@
 <script>
   import { app, api, select } from './state.svelte.js';
+  import { fmtTime, severityColor } from './util.js';
 
   let prefixes = $state([]);
   let vrfs = $state(['default']);
   let vrf = $state('default');
   let result = $state(null);
+  let history = $state([]);
   let missing = $state('');
   let input = $state(app.routeQuery);
 
@@ -29,7 +31,10 @@
       return;
     }
     api(`/api/v1/routes/lookup?q=${encodeURIComponent(query)}&vrf=${encodeURIComponent(table)}`)
-      .then((r) => (result = r))
+      .then((r) => {
+        result = r;
+        api(`/api/v1/events?q=${encodeURIComponent(r.prefix)}&limit=30`).then((e) => (history = e)).catch(() => (history = []));
+      })
       .catch(() => {
         result = null;
         missing = `no route covers ${query}`;
@@ -71,6 +76,12 @@
           <div class="muted">no next hop</div>
         {/each}
       </article>
+    {/each}
+    <h4>History of {result.prefix}</h4>
+    {#each history as e (e.id)}
+      <div class="past"><small>{new Date(e.time).toLocaleString([], { hour12: false })}</small> <span style="color:{severityColor[e.severity]}">●</span> {e.details}</div>
+    {:else}
+      <p class="muted">No changes recorded for this prefix since the agent started(persist history with HISTORY_DB to keep them across restarts).</p>
     {/each}
   {:else if missing}
     <p class="bad">{missing}</p>
@@ -145,5 +156,10 @@
   }
   tr.sel {
     background: #172554;
+  }
+  .past {
+    font-size: 12px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
   }
 </style>

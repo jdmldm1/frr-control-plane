@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { app, connect, select, startReplay, unlock } from './lib/state.svelte.js';
+  import { app, authedUrl, connect, select, startReplay, unlock } from './lib/state.svelte.js';
   import { stateColor, severityColor, fmtTime, fmtMs } from './lib/util.js';
   import Reach from './lib/Reach.svelte';
   import Protocols from './lib/Protocols.svelte';
@@ -179,6 +179,7 @@
     <div class="page">
       <h2>{app.view}</h2>
       <span class="muted">{subtitles[app.view]}</span>
+      <a class="export muted" href={authedUrl('/api/v1/report')} download="network-state.md" title="download this node's state as markdown">⤓ export state</a>
     </div>
 
     <main>
@@ -420,6 +421,11 @@
     align-items: baseline;
     gap: 12px;
     padding: 12px 20px 8px;
+  }
+  .export {
+    margin-left: auto;
+    font-size: 12px;
+    text-decoration: none;
   }
   .page h2 {
     margin: 0;

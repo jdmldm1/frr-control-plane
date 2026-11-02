@@ -3,6 +3,7 @@ package agent
 import (
 	"database/sql"
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -115,4 +116,10 @@ func (h *HistoryDB) FrameAt(t time.Time) (Topology, bool, error) {
 	}
 	topo, err := unpackTopology(packed)
 	return topo, err == nil, err
+}
+
+func (h *HistoryDB) SearchEvents(text string, limit int) ([]Event, error) {
+	pattern := "%" + strings.NewReplacer(`\`, `\`, "%", `\%`, "_", `\_`).Replace(text) + "%"
+	return readRows(h.db, scanEvent, `SELECT id, t, subject, kind, type, severity, details FROM events
+		WHERE subject LIKE ? ESCAPE '\' OR details LIKE ? ESCAPE '\' ORDER BY id DESC LIMIT ?`, pattern, pattern, limit)
 }

@@ -61,6 +61,9 @@ func Handler(s *Store, static fs.FS) http.Handler {
 
 	get("/api/v1/events", func(r *http.Request) (any, error) {
 		limit := intParam(r, "limit", 200)
+		if text := r.URL.Query().Get("q"); text != "" {
+			return s.SearchEvents(text, limit), nil
+		}
 		if until, ok := timeParam(r, "until"); ok {
 			return s.EventsUntil(until, limit), nil
 		}
@@ -70,6 +73,19 @@ func Handler(s *Store, static fs.FS) http.Handler {
 	get("/api/v1/routes", func(r *http.Request) (any, error) { return s.RoutePrefixes(r.URL.Query().Get("vrf")), nil })
 	get("/api/v1/protocols", func(r *http.Request) (any, error) { return s.Protocols(), nil })
 	get("/api/v1/capacity", func(r *http.Request) (any, error) { return s.Capacity(), nil })
+	mux.HandleFunc("GET /api/v1/report", func(w http.ResponseWriter, r *http.Request) {
+		report := s.StateReport()
+		if id := r.URL.Query().Get("incident"); id != "" {
+			number, _ := strconv.ParseInt(id, 10, 64)
+			var ok bool
+			if report, ok = s.IncidentReport(number); !ok {
+				http.NotFound(w, r)
+				return
+			}
+		}
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		w.Write([]byte(report))
+	})
 	get("/api/v1/hints", func(r *http.Request) (any, error) { return s.Hints(), nil })
 	get("/api/v1/vrfs", func(r *http.Request) (any, error) { return s.VRFs(), nil })
 	get("/api/v1/routes/lookup", func(r *http.Request) (any, error) {

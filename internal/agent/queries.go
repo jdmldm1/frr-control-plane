@@ -1,6 +1,9 @@
 package agent
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 func (s *Store) history() *HistoryDB {
 	s.mu.Lock()
@@ -86,4 +89,19 @@ func (s *Store) ReplayAt(t time.Time) (Topology, bool) {
 		return replayFrame{best, true}
 	})
 	return f.topo, f.found
+}
+
+func (s *Store) SearchEvents(text string, limit int) []Event {
+	needle := strings.ToLower(text)
+	return query(s, func(h *HistoryDB) ([]Event, error) { return h.SearchEvents(text, limit) },
+		func() []Event {
+			out := []Event{}
+			for i := len(s.events) - 1; i >= 0 && len(out) < limit; i-- {
+				e := s.events[i]
+				if strings.Contains(strings.ToLower(e.Subject+" "+e.Details), needle) {
+					out = append(out, e)
+				}
+			}
+			return out
+		})
 }

@@ -33,6 +33,10 @@ const MAX_EVENTS = 500;
 const TOKEN_KEY = 'frr-token';
 const token = () => localStorage.getItem(TOKEN_KEY) ?? '';
 
+export function authedUrl(path) {
+  return token() ? `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token())}` : path;
+}
+
 export function unlock(value) {
   localStorage.setItem(TOKEN_KEY, value.trim());
   location.reload();

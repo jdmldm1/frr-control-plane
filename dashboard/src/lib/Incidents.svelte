@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { app, api, select, startReplay, openCompare } from './state.svelte.js';
+  import { app, api, select, startReplay, openCompare, authedUrl } from './state.svelte.js';
   import { severityColor, fmtDur } from './util.js';
 
   let incidents = $state([]);
@@ -49,6 +49,7 @@
         <h4>{inc.title}</h4>
         <button onclick={() => compare(inc)} title="compare the network before and after">⇄ compare</button>
         <button onclick={() => replay(inc)} title="replay this incident on the graph">▶ replay</button>
+        <a class="button" href={authedUrl(`/api/v1/report?incident=${inc.id}`)} download="incident-{inc.id}.md" title="download as markdown">⤓ report</a>
       </header>
       <div class="meta">
         <span>{time(inc.start)}</span>

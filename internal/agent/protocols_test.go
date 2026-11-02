@@ -202,3 +202,67 @@ func TestBGPPrefixDropRaisesAlertEvent(t *testing.T) {
 	}
 	t.Fatalf("no prefix-drop event: %+v", s.Events(50, ""))
 }
+
+func TestSearchEventsFindsPrefixHistory(t *testing.T) {
+	s := NewStore(DefaultConfig(), "isis1")
+	first := isisSnapshot(nil)
+	first.Routes = []model.Route{{Prefix: "10.20.0.0/24", Protocol: "isis", Selected: true, NextHop: "172.21.0.3"}}
+	s.Ingest(first)
+	second := isisSnapshot(nil)
+	second.Timestamp = first.Timestamp.Add(2 * time.Second)
+	s.Ingest(second)
+
+	hits := s.SearchEvents("10.20.0.0/24", 10)
+	if len(hits) == 0 {
+		t.Fatalf("no events mention the prefix: %+v", s.Events(50, ""))
+	}
+	if none := s.SearchEvents("203.0.113.9", 10); len(none) != 0 {
+		t.Fatalf("unexpected hits %+v", none)
+	}
+}
+
+func TestSearchEventsInHistoryDB(t *testing.T) {
+	db, err := OpenHistory(t.TempDir()+"/h.db", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s := NewStore(DefaultConfig(), "isis1")
+	if err := s.UseHistory(db); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	s.event("isis1", "node", "route-added", "info", "10.50_0.0/24 (isis via 1.1.1.1)")
+	s.mu.Unlock()
+	if err := db.write(time.Now(), nil, nil, s.pending, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if hits, _ := db.SearchEvents("10.50_0", 10); len(hits) != 1 {
+		t.Fatalf("hits = %+v", hits)
+	}
+	if hits, _ := db.SearchEvents("10.50x0", 10); len(hits) != 0 {
+		t.Fatal("underscore must be literal, not a wildcard")
+	}
+}
+
+func TestReportsDescribeStateAndIncidents(t *testing.T) {
+	s := NewStore(DefaultConfig(), "isis1")
+	s.Ingest(isisSnapshot(nil))
+	state := s.StateReport()
+	for _, want := range []string{"# Network state as seen by isis1", "isis2", "## Links", "isis1 → isis2 (isis)"} {
+		if !strings.Contains(state, want) {
+			t.Errorf("state report lacks %q:\n%s", want, state)
+		}
+	}
+	incidents := s.Incidents(5)
+	if len(incidents) == 0 {
+		t.Fatal("start-up should have opened an incident")
+	}
+	report, ok := s.IncidentReport(incidents[0].ID)
+	if !ok || !strings.Contains(report, "## Timeline") {
+		t.Fatalf("incident report = %q ok=%v", report, ok)
+	}
+	if _, ok := s.IncidentReport(9999); ok {
+		t.Fatal("unknown incident must not produce a report")
+	}
+}

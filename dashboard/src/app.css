@@ -51,6 +51,17 @@ button {
   cursor: pointer;
 }
 
+a.button {
+  display: inline-block;
+  font-size: 13px;
+  color: #e5e7eb;
+  background: rgba(31, 41, 55, 0.5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  text-decoration: none;
+}
+
 button:hover {
   border-color: var(--border-strong);
   background: rgba(55, 65, 81, 0.5);
