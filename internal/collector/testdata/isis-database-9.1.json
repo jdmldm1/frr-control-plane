@@ -1,0 +1,46 @@
+{
+  "areas":[
+    {
+      "area":{
+        "name":"CORE"
+      },
+      "levels":[
+        {
+        },
+        {
+          "id":2,
+          "lsp":{
+            "id":"782f05faf031.00-00",
+            "own":" "
+          },
+          "pdu-len":90,
+          "seq-number":"0x00000001",
+          "chksum":"0x0fc6",
+          "holdtime":1167,
+          "att-p-ol":"0/0/0",
+          "protocols-supported":{
+            "0":"IPv4"
+          },
+          "area-addr":"49.0001",
+          "hostname":"782f05faf031",
+          "te-router-id":"10.8.0.2",
+          "router-capability":{
+            "id":"10.8.0.2",
+            "flag-d":"0",
+            "flag-s":"0"
+          },
+          "ipv4":"10.8.0.2",
+          "ext-ip-reach":{
+          },
+          "mt-id":"Extended",
+          "ip-reach":"10.8.0.2/32",
+          "ip-reach-metric":10,
+          "down":"",
+          "subtlvs":{
+          },
+          "count":2
+        }
+      ]
+    }
+  ]
+}

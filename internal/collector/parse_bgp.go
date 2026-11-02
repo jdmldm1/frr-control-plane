@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"frr-control-plane/internal/model"
 	"sort"
+	"strings"
 )
 
 func ParseBGPSummary(data []byte) ([]model.BGPPeer, error) {
@@ -57,7 +58,7 @@ func ParseBGPRoutes(data []byte) ([]model.BGPRoute, error) {
 	var out []model.BGPRoute
 	for prefix, paths := range raw.Routes {
 		for _, p := range paths {
-			if !p.Bestpath {
+			if !p.Bestpath || !isHostPrefix(prefix) {
 				continue
 			}
 			r := model.BGPRoute{Prefix: prefix, ASPath: p.Path}
@@ -150,4 +151,9 @@ func ParseBFDPeers(data []byte) ([]model.BFDPeer, error) {
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Peer < out[b].Peer })
 	return out, nil
+}
+
+// Only router loopbacks (/32 and /128) identify routers, so the rest of a full table is not kept.
+func isHostPrefix(prefix string) bool {
+	return strings.HasSuffix(prefix, "/32") || strings.HasSuffix(prefix, "/128")
 }

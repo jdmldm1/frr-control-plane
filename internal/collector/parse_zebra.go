@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"frr-control-plane/internal/model"
@@ -61,27 +62,15 @@ const defaultVRF = "default"
 // ParseRoutes reads both `show ip route json` (prefix -> entries) and
 // `show ip route vrf all json` (vrf -> prefix -> entries).
 func ParseRoutes(data []byte) ([]model.Route, error) {
-	var top map[string]json.RawMessage
-	if err := json.Unmarshal(data, &top); err != nil {
-		return nil, fmt.Errorf("parse routes: %w", err)
-	}
 	var routes []model.Route
-	for key, body := range top {
-		if strings.Contains(key, "/") {
-			routes = append(routes, routesFor("", key, body)...)
-			continue
-		}
-		var byPrefix map[string]json.RawMessage
-		if json.Unmarshal(body, &byPrefix) != nil {
-			continue
-		}
-		vrf := key
-		if vrf == defaultVRF {
-			vrf = ""
-		}
-		for prefix, entries := range byPrefix {
-			routes = append(routes, routesFor(vrf, prefix, entries)...)
-		}
+	var err error
+	if firstKeyIsPrefix(data) {
+		routes, err = decodePlainRoutes(data)
+	} else {
+		routes, err = decodeVRFRoutes(data)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("parse routes: %w", err)
 	}
 	sort.SliceStable(routes, func(a, b int) bool {
 		if routes[a].VRF != routes[b].VRF {
@@ -92,26 +81,61 @@ func ParseRoutes(data []byte) ([]model.Route, error) {
 	return routes, nil
 }
 
-func routesFor(vrf, prefix string, body json.RawMessage) []model.Route {
-	var entries []rawRoute
-	if json.Unmarshal(body, &entries) != nil {
-		return nil
+func firstKeyIsPrefix(data []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if _, err := dec.Token(); err != nil {
+		return true
+	}
+	key, err := dec.Token()
+	name, _ := key.(string)
+	return err != nil || strings.Contains(name, "/")
+}
+
+func decodePlainRoutes(data []byte) ([]model.Route, error) {
+	var byPrefix map[string][]rawRoute
+	if err := json.Unmarshal(data, &byPrefix); err != nil {
+		return nil, err
+	}
+	return flattenRoutes("", byPrefix), nil
+}
+
+func decodeVRFRoutes(data []byte) ([]model.Route, error) {
+	var byVRF map[string]map[string][]rawRoute
+	if err := json.Unmarshal(data, &byVRF); err != nil {
+		return nil, err
 	}
 	var routes []model.Route
-	for _, e := range entries {
-		r := model.Route{VRF: vrf, Prefix: prefix, Protocol: e.Protocol, Selected: e.Selected, Distance: e.Distance, Metric: e.Metric}
-		for _, nh := range e.Nexthops {
-			r.NextHops = append(r.NextHops, model.NextHop{IP: nh.IP, Interface: nh.InterfaceName, Active: nh.Active})
+	for vrf, byPrefix := range byVRF {
+		if vrf == defaultVRF {
+			vrf = ""
 		}
-		for _, nh := range e.Nexthops {
-			if nh.Active || len(e.Nexthops) == 1 {
-				r.NextHop, r.Interface, r.Connected = nh.IP, nh.InterfaceName, nh.DirectlyConnected
-				break
-			}
+		routes = append(routes, flattenRoutes(vrf, byPrefix)...)
+	}
+	return routes, nil
+}
+
+func flattenRoutes(vrf string, byPrefix map[string][]rawRoute) []model.Route {
+	routes := make([]model.Route, 0, len(byPrefix))
+	for prefix, entries := range byPrefix {
+		for _, e := range entries {
+			routes = append(routes, e.route(vrf, prefix))
 		}
-		routes = append(routes, r)
 	}
 	return routes
+}
+
+func (e rawRoute) route(vrf, prefix string) model.Route {
+	r := model.Route{VRF: vrf, Prefix: prefix, Protocol: e.Protocol, Selected: e.Selected, Distance: e.Distance, Metric: e.Metric}
+	for _, nh := range e.Nexthops {
+		r.NextHops = append(r.NextHops, model.NextHop{IP: nh.IP, Interface: nh.InterfaceName, Active: nh.Active})
+	}
+	for _, nh := range e.Nexthops {
+		if nh.Active || len(e.Nexthops) == 1 {
+			r.NextHop, r.Interface, r.Connected = nh.IP, nh.InterfaceName, nh.DirectlyConnected
+			break
+		}
+	}
+	return r
 }
 
 // SplitVRFs separates the default VRF's routes from the rest.

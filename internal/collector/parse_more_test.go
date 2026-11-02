@@ -109,3 +109,14 @@ func TestParseBGPNeighborDetail(t *testing.T) {
 		t.Errorf("counters: %+v", d)
 	}
 }
+
+func TestParseISISDatabaseFromOlderFRR(t *testing.T) {
+	routers, err := ParseISISDatabase(read(t, "isis-database-9.1.json"))
+	if err != nil || len(routers) != 1 || routers[0].RouterID != "10.8.0.2" || routers[0].Hostname == "" {
+		t.Fatalf("routers=%+v err=%v", routers, err)
+	}
+	neighbors, err := ParseISISNeighbors(read(t, "isis-neighbor-detail-9.1.json"))
+	if err != nil || len(neighbors) != 1 || !neighbors[0].Up() || neighbors[0].Address == "" {
+		t.Fatalf("neighbors=%+v err=%v", neighbors, err)
+	}
+}

@@ -59,22 +59,35 @@ func isisInterface(raw json.RawMessage, n *model.ISISNeighbor) string {
 	return detail.Name
 }
 
+type isisLSP struct {
+	LSP struct {
+		ID string `json:"id"`
+	} `json:"lsp"`
+	Hostname string `json:"hostname"`
+	IPv4     string `json:"ipv4"`
+	ExtReach []struct {
+		ID     string `json:"id"`
+		Metric int    `json:"metric"`
+	} `json:"extReach"`
+}
+
+// FRR before 10 prints one LSP inline per level entry; 10 and later list them under "lsps".
+func (l isisLevel) lsps() []isisLSP {
+	if l.LSP.ID != "" {
+		return append([]isisLSP{l.isisLSP}, l.LSPs...)
+	}
+	return l.LSPs
+}
+
+type isisLevel struct {
+	isisLSP
+	LSPs []isisLSP `json:"lsps"`
+}
+
 func ParseISISDatabase(data []byte) ([]model.ISISRouter, error) {
 	var raw struct {
 		Areas []struct {
-			Levels []struct {
-				LSPs []struct {
-					LSP struct {
-						ID string `json:"id"`
-					} `json:"lsp"`
-					Hostname string `json:"hostname"`
-					IPv4     string `json:"ipv4"`
-					ExtReach []struct {
-						ID     string `json:"id"`
-						Metric int    `json:"metric"`
-					} `json:"extReach"`
-				} `json:"lsps"`
-			} `json:"levels"`
+			Levels []isisLevel `json:"levels"`
 		} `json:"areas"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -84,7 +97,7 @@ func ParseISISDatabase(data []byte) ([]model.ISISRouter, error) {
 	var order []string
 	for _, a := range raw.Areas {
 		for _, l := range a.Levels {
-			for _, lsp := range l.LSPs {
+			for _, lsp := range l.lsps() {
 				if !strings.HasSuffix(lsp.LSP.ID, ".00-00") {
 					continue
 				}

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -264,5 +265,20 @@ func TestReportsDescribeStateAndIncidents(t *testing.T) {
 	}
 	if _, ok := s.IncidentReport(9999); ok {
 		t.Fatal("unknown incident must not produce a report")
+	}
+}
+
+func BenchmarkIngestLargeRouteTable(b *testing.B) {
+	snap := isisSnapshot(nil)
+	for i := 0; i < 20_000; i++ {
+		snap.Routes = append(snap.Routes, model.Route{Prefix: fmt.Sprintf("%d.%d.%d.0/24", i>>16&255, i>>8&255, i&255), Protocol: "bgp", Selected: true,
+			NextHops: []model.NextHop{{IP: "172.21.0.3", Interface: "eth0", Active: true}}})
+	}
+	s := NewStore(DefaultConfig(), "isis1")
+	s.Ingest(snap)
+	b.ResetTimer()
+	for b.Loop() {
+		snap.Timestamp = snap.Timestamp.Add(2 * time.Second)
+		s.Ingest(snap)
 	}
 }

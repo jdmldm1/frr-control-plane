@@ -22,6 +22,7 @@ type Collector struct {
 	SlowEvery int
 
 	polls   int
+	routes  routeCache
 	slow    slowData
 	slowKey string
 }
@@ -73,11 +74,7 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 	}
 
 	s.Interfaces = fetch(cmds, "show interface json", ParseInterfaces)
-	var routes []model.Route
-	for _, family := range []string{"ip", "ipv6"} {
-		routes = append(routes, c.routes(cmds, family)...)
-	}
-	s.Routes, s.VRFRoutes = SplitVRFs(routes)
+	s.Routes, s.VRFRoutes = c.currentRoutes(cmds)
 	if out, err := c.Runner.Run(ctx, "show version"); err == nil {
 		s.Version = ParseVersion(out)
 	}
@@ -116,7 +113,25 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 	return s
 }
 
-func (c *Collector) routes(cmds *commands, family string) []model.Route {
+const largeRouteTable = 20_000
+
+type routeCache struct{ main, vrf []model.Route }
+
+// A table this large takes seconds to fetch and parse, so it is refreshed on the slow cadence.
+func (c *Collector) currentRoutes(cmds *commands) (main, vrf []model.Route) {
+	large := len(c.routes.main)+len(c.routes.vrf) > largeRouteTable
+	if large && c.polls%max(c.SlowEvery, 1) != 0 {
+		return c.routes.main, c.routes.vrf
+	}
+	var routes []model.Route
+	for _, family := range []string{"ip", "ipv6"} {
+		routes = append(routes, c.familyRoutes(cmds, family)...)
+	}
+	c.routes.main, c.routes.vrf = SplitVRFs(routes)
+	return c.routes.main, c.routes.vrf
+}
+
+func (c *Collector) familyRoutes(cmds *commands, family string) []model.Route {
 	out, err := c.Runner.Run(cmds.ctx, "show "+family+" route vrf all json")
 	if err != nil {
 		out = cmds.raw("show " + family + " route json")

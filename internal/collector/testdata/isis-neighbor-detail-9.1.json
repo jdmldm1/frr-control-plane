@@ -1,0 +1,35 @@
+{
+  "areas":[
+    {
+      "area":"CORE",
+      "circuits":[
+        {
+          "circuit":0,
+          "adj":"782f05faf031",
+          "interface":{
+            "name":"eth0",
+            "state":"Up",
+            "adj-flaps":1,
+            "last-ago":"10s",
+            "circuit-type":"L2",
+            "speaks":"IPv4",
+            "snpa":"2020.2020.2020",
+            "area-address":{
+              "isonet":"49.0001"
+            },
+            "ipv4-address":{
+              "ipv4":"10.232.7.12"
+            },
+            "adj-sid":{
+            }
+          },
+          "level":2,
+          "expires-in":"28s"
+        },
+        {
+          "circuit":0
+        }
+      ]
+    }
+  ]
+}
