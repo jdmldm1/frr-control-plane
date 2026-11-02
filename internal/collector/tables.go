@@ -34,11 +34,13 @@ var tableSources = []tableSource{
 
 	{daemon: "bgpd", protocol: "BGP", title: "Peers in other VRFs", command: "show bgp vrf all summary json", skipPrefix: "default /",
 		session: &model.SessionShape{State: "state", Up: []string{"Established"}}},
-	{daemon: "bgpd", protocol: "EVPN", title: "BGP EVPN peers", command: "show bgp l2vpn evpn summary json"},
+	{daemon: "bgpd", protocol: "EVPN", title: "BGP EVPN peers", command: "show bgp l2vpn evpn summary json", selectKey: "peers"},
 	{daemon: "zebra", protocol: "EVPN", title: "VNIs", command: "show evpn vni json"},
 	{daemon: "zebra", protocol: "EVPN", title: "MAC addresses", command: "show evpn mac vni all json"},
 	{daemon: "zebra", protocol: "EVPN", title: "ARP cache", command: "show evpn arp-cache vni all json"},
 
+	{daemon: "ospfd", protocol: "OSPF", title: "Neighbors in other VRFs", command: "show ip ospf vrf all neighbor json", skipPrefix: "default /",
+		session: &model.SessionShape{State: "nbrState", Up: []string{"Full*"}}},
 	{daemon: "ospfd", protocol: "OSPF", title: "Areas", command: "show ip ospf json", selectKey: "areas"},
 	{daemon: "ospfd", protocol: "OSPF", title: "Border routers", command: "show ip ospf border-routers json"},
 	{daemon: "isisd", protocol: "IS-IS", title: "Summary", command: "show isis summary json"},

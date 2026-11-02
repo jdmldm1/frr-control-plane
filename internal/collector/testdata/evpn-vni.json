@@ -1,0 +1,14 @@
+{
+  "10":{
+    "vni":10,
+    "type":"L2",
+    "vxlanIf":"vx10",
+    "numMacs":0,
+    "numArpNd":0,
+    "numRemoteVteps":1,
+    "tenantVrf":"default",
+    "remoteVteps":[
+      "10.9.9.2"
+    ]
+  }
+}

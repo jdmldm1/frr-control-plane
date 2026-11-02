@@ -278,6 +278,14 @@ type Session struct {
 	Up       bool
 }
 
+// A trailing * matches any state with that prefix, e.g. "Full*" for Full/DR and Full/Backup.
+func stateMatches(pattern, state string) bool {
+	if prefix, ok := strings.CutSuffix(pattern, "*"); ok {
+		return len(state) >= len(prefix) && strings.EqualFold(state[:len(prefix)], prefix)
+	}
+	return strings.EqualFold(pattern, state)
+}
+
 func (t Table) Sessions() []Session {
 	if t.Session == nil {
 		return nil
@@ -296,7 +304,7 @@ func (t Table) Sessions() []Session {
 		}
 		s.Up = t.Session.State == ""
 		for _, up := range t.Session.Up {
-			s.Up = s.Up || strings.EqualFold(up, s.State)
+			s.Up = s.Up || stateMatches(up, s.State)
 		}
 		s.Key = strings.Join(row[:min(2, len(row))], "/")
 		out = append(out, s)

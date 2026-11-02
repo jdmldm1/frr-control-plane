@@ -3,6 +3,8 @@ package collector
 import (
 	"reflect"
 	"testing"
+
+	"frr-control-plane/internal/model"
 )
 
 func TestFlatten(t *testing.T) {
@@ -43,4 +45,39 @@ func TestFlattenRejectsText(t *testing.T) {
 	if _, _, err := Flatten([]byte("EIGRP neighbors for AS(1)"), ""); err == nil {
 		t.Fatal("plain text is not JSON")
 	}
+}
+
+func TestFlattenRealEVPNOutput(t *testing.T) {
+	columns, rows, err := Flatten(read(t, "evpn-vni.json"), "")
+	if err != nil || len(rows) != 1 || columns[0] != "vni" || rows[0][0] != "10" {
+		t.Fatalf("vni: columns=%v rows=%v err=%v", columns, rows, err)
+	}
+	if rows[0][len(rows[0])-1] != "10.9.9.2" {
+		t.Fatalf("remote VTEPs should be listed: %v", rows[0])
+	}
+
+	columns, rows, err = Flatten(read(t, "evpn-summary.json"), "peers")
+	if err != nil || len(rows) != 1 || columns[0] != "name" || rows[0][0] != "10.9.9.2" {
+		t.Fatalf("peers: columns=%v rows=%v err=%v", columns, rows, err)
+	}
+}
+
+func TestOSPFNeighborsInVRFBecomeSessions(t *testing.T) {
+	source := tableSource{protocol: "OSPF", skipPrefix: "default /", session: &model.SessionShape{State: "nbrState", Up: []string{"Full*"}}}
+	table, ok := buildTable(source, read(t, "ospf-vrf-neighbors.json"))
+	if !ok {
+		t.Fatal("no table")
+	}
+	sessions := table.Sessions()
+	if len(sessions) != 1 || sessions[0].State != "Full/DR" || !sessions[0].Up {
+		t.Fatalf("sessions = %+v", sessions)
+	}
+	if !stateIsUp("Full/DR") || stateIsUp("2-Way/DROther") {
+		t.Fatal("Full* must match every Full state and nothing else")
+	}
+}
+
+func stateIsUp(state string) bool {
+	table := model.Table{Columns: []string{"s"}, Rows: [][]string{{state}}, Session: &model.SessionShape{State: "s", Up: []string{"Full*"}}}
+	return table.Sessions()[0].Up
 }
