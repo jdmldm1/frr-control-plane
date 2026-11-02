@@ -87,6 +87,15 @@ func Handler(s *Store, static fs.FS) http.Handler {
 		version, ok := s.ConfigVersion(id)
 		return version, notFoundUnless(ok)
 	})
+	get("/api/v1/config/baseline", func(r *http.Request) (any, error) { return s.Baseline(), nil })
+	mux.HandleFunc("POST /api/v1/config/baseline", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
+		if err := s.SetBaseline(id); err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	get("/api/v1/config/diff", func(r *http.Request) (any, error) {
 		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
 		to, _ := strconv.ParseInt(r.URL.Query().Get("to"), 10, 64)

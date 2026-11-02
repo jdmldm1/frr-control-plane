@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"fmt"
 	"sync"
 	"time"
 
@@ -29,6 +30,7 @@ type Store struct {
 	txBps    map[string]float64
 	rxBps    map[string]float64
 	peakBps  map[string]float64
+	baseline int64
 
 	topo      Topology
 	links     map[string]*linkState
@@ -93,6 +95,7 @@ func (s *Store) UseHistory(h *HistoryDB) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hist, s.events, s.configs, s.incidents = h, events, configs, incidents
+	fmt.Sscan(h.loadMeta(baselineKey), &s.baseline)
 	if n := len(events); n > 0 {
 		s.nextID = events[n-1].ID
 	}

@@ -43,7 +43,7 @@ export async function api(path, opts = {}) {
   const res = await fetch(path, { ...opts, headers });
   if (res.status === 401) app.locked = true;
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-  return res.json();
+  return res.status === 204 ? null : res.json();
 }
 
 export function connect() {

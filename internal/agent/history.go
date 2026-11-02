@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS config_versions (
 	id INTEGER PRIMARY KEY, t INTEGER NOT NULL, hash TEXT NOT NULL,
 	added INTEGER NOT NULL, removed INTEGER NOT NULL, text TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY, start INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS topo_frames (t INTEGER PRIMARY KEY, data BLOB NOT NULL);
 `
 
@@ -119,6 +120,19 @@ func (h *HistoryDB) write(now time.Time, nodes []NodeSampleRow, links []LinkSamp
 		return failed
 	}
 	return tx.Commit()
+}
+
+const baselineKey = "baseline"
+
+func (h *HistoryDB) saveMeta(key, value string) error {
+	_, err := h.db.Exec(`INSERT OR REPLACE INTO meta VALUES (?,?)`, key, value)
+	return err
+}
+
+func (h *HistoryDB) loadMeta(key string) string {
+	var value string
+	h.db.QueryRow(`SELECT value FROM meta WHERE key = ?`, key).Scan(&value)
+	return value
 }
 
 func (h *HistoryDB) saveConfig(v ConfigVersion) error {

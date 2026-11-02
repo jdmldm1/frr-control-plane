@@ -61,6 +61,9 @@ func (s *Store) trackConfig(text string, now time.Time) {
 		s.event(s.self, "node", "config-change", "warning", detail)
 	}
 	s.configs = append(s.configs, v)
+	if prev != nil {
+		s.checkDrift(v)
+	}
 	if len(s.configs) > maxConfigVersions {
 		s.configs = s.configs[len(s.configs)-maxConfigVersions:]
 	}
