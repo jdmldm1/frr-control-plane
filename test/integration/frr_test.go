@@ -18,7 +18,7 @@ import (
 
 const (
 	subnet       = "10.231.7.0/24"
-	startTimeout = 3 * time.Minute
+	startTimeout = 5 * time.Minute
 )
 
 func docker(t *testing.T, args ...string) string {

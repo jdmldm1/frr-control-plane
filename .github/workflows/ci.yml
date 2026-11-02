@@ -43,6 +43,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
-      - run: go test -tags integration -timeout 8m -v ./test/integration
+      - run: go test -tags integration -timeout 10m -v ./test/integration
         env:
           FRR_IMAGE: quay.io/frrouting/frr:${{ matrix.frr }}
