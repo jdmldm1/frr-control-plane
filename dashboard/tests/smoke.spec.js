@@ -92,7 +92,7 @@ test('route explorer, search, shortcuts, compare and what changed', async ({ pag
   await page.keyboard.press('l');
   await page.locator('tbody tr', { hasText: 'frr-nyc → 10.255.0.2' }).first().click();
   await expect(page.locator('aside.detail')).toContainText('What changed');
-  await expect(page.locator('aside.detail details')).toContainText('config v', { timeout: 15_000 });
+  await expect(page.locator('aside.detail details').first()).toContainText('config v', { timeout: 15_000 });
 
   await page.keyboard.press('g');
   await page.keyboard.press('d');
