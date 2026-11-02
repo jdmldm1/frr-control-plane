@@ -1,4 +1,4 @@
-export const views = ['graph', 'incidents', 'reachability', 'links', 'protocols', 'capacity', 'routes', 'compare', 'config', 'events'];
+export const views = ['graph', 'incidents', 'reachability', 'links', 'protocols', 'capacity', 'routes', 'compare', 'config', 'events', 'fleet'];
 
 function initialView() {
   const hash = location.hash.slice(1);
@@ -26,12 +26,18 @@ export const app = $state({
   menu: false,
   sheet: false,
   locked: false,
+  notice: '',
 });
 
 const MAX_EVENTS = 500;
 
 const TOKEN_KEY = 'frr-token';
 const token = () => localStorage.getItem(TOKEN_KEY) ?? '';
+
+export function notify(message) {
+  app.notice = message;
+  setTimeout(() => (app.notice = ''), 4000);
+}
 
 export function authedUrl(path) {
   return token() ? `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token())}` : path;
@@ -46,6 +52,7 @@ export async function api(path, opts = {}) {
   const headers = token() ? { ...opts.headers, Authorization: `Bearer ${token()}` } : opts.headers;
   const res = await fetch(path, { ...opts, headers });
   if (res.status === 401) app.locked = true;
+  if (res.status === 403) notify('This action needs the admin token.');
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.status === 204 ? null : res.json();
 }

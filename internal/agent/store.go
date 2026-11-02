@@ -31,6 +31,7 @@ type Store struct {
 	rxBps    map[string]float64
 	peakBps  map[string]float64
 	baseline int64
+	fleet    *Fleet
 
 	topo      Topology
 	links     map[string]*linkState
@@ -104,6 +105,8 @@ func (s *Store) UseHistory(h *HistoryDB) error {
 	}
 	return nil
 }
+
+func (s *Store) UseFleet(f *Fleet) { s.fleet = f }
 
 func (s *Store) UseAlerter(a *Alerter) {
 	s.mu.Lock()

@@ -86,6 +86,7 @@ func Handler(s *Store, static fs.FS) http.Handler {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		w.Write([]byte(report))
 	})
+	get("/api/v1/fleet", func(r *http.Request) (any, error) { return s.fleet.Statuses(), nil })
 	get("/api/v1/hints", func(r *http.Request) (any, error) { return s.Hints(), nil })
 	get("/api/v1/vrfs", func(r *http.Request) (any, error) { return s.VRFs(), nil })
 	get("/api/v1/routes/lookup", func(r *http.Request) (any, error) {

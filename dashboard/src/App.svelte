@@ -5,6 +5,7 @@
   import Reach from './lib/Reach.svelte';
   import Protocols from './lib/Protocols.svelte';
   import Capacity from './lib/Capacity.svelte';
+  import Fleet from './lib/Fleet.svelte';
   import Incidents from './lib/Incidents.svelte';
   import Config from './lib/Config.svelte';
   import Routes from './lib/Routes.svelte';
@@ -23,7 +24,7 @@
   const sections = [
     { title: 'Topology', items: ['graph', 'links', 'reachability', 'protocols', 'capacity'] },
     { title: 'Analyze', items: ['routes', 'compare', 'incidents'] },
-    { title: 'System', items: ['config', 'events'] },
+    { title: 'System', items: ['config', 'events', 'fleet'] },
   ];
   const subtitles = {
     graph: 'The network as this node sees it',
@@ -31,13 +32,14 @@
     reachability: 'End-to-end latency to every known router',
     protocols: 'What every running FRR daemon reports',
     capacity: 'Interface load against link capacity',
+    fleet: 'Other nodes, one card each',
     routes: 'Every candidate route and why one won',
     compare: 'Two moments side by side',
     incidents: 'Grouped failures and their recovery',
     config: 'Running configuration history',
     events: 'Everything this node noticed',
   };
-  const goKeys = { g: 'graph', i: 'incidents', r: 'reachability', l: 'links', p: 'routes', d: 'compare', c: 'config', e: 'events', o: 'protocols', u: 'capacity' };
+  const goKeys = { g: 'graph', i: 'incidents', r: 'reachability', l: 'links', p: 'routes', d: 'compare', c: 'config', e: 'events', o: 'protocols', u: 'capacity', f: 'fleet' };
   let lastG = 0;
   let token = $state('');
 
@@ -80,6 +82,7 @@
 
 <svelte:window onkeydown={onKey} />
 
+{#if app.notice}<div class="toast">{app.notice}</div>{/if}
 {#if app.palette}<Palette />{/if}
 {#if app.help}<Help />{/if}
 
@@ -188,6 +191,7 @@
         {:else if app.view === 'reachability'}<Reach />
         {:else if app.view === 'protocols'}<Protocols />
         {:else if app.view === 'capacity'}<Capacity />
+        {:else if app.view === 'fleet'}<Fleet />
         {:else if app.view === 'incidents'}<Incidents />
         {:else if app.view === 'routes'}<Routes />
         {:else if app.view === 'compare'}<Compare />
@@ -483,6 +487,16 @@
     border-radius: 0;
     padding: 6px 0;
     font-size: 12px;
+  }
+  .toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 2500;
+    padding: 10px 14px;
+    background: var(--bg-card);
+    border: 1px solid #f59e0b;
+    border-radius: var(--radius);
   }
   .lock {
     position: fixed;

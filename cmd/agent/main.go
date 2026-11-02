@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,11 +22,11 @@ import (
 const traceMaxHops = 12
 
 type options struct {
-	node, addr, static, vtysh, vtySocket, authToken, sysfs, historyDB string
-	alerts                                                            alertOptions
-	interval, retention, replayRetention                              time.Duration
-	echoPort, slowEvery                                               int
-	once, simulate, chaos, oneWay                                     bool
+	node, addr, static, vtysh, vtySocket, authToken, readToken, peers, peerToken, sysfs, historyDB string
+	alerts                                                                                         alertOptions
+	interval, retention, replayRetention                                                           time.Duration
+	echoPort, slowEvery                                                                            int
+	once, simulate, chaos, oneWay                                                                  bool
 }
 
 func parseFlags() (options, agent.Config) {
@@ -37,9 +38,12 @@ func parseFlags() (options, agent.Config) {
 	flag.StringVar(&o.static, "static", env("DASHBOARD_DIR", "dashboard/dist"), "dashboard build directory; empty serves the API only")
 	flag.StringVar(&o.vtysh, "vtysh", env("VTYSH", "vtysh"), "vtysh command, or a wrapper such as \"docker exec frr vtysh\" or \"kubectl exec -n frr pod/frr -c frr -- vtysh\"")
 	flag.StringVar(&o.vtySocket, "vty-socket", env("VTY_SOCKET", ""), "directory holding FRR vty sockets (shared volume); empty uses vtysh default")
-	flag.StringVar(&o.authToken, "auth-token", env("AUTH_TOKEN", ""), "require this bearer token (or ?token=) on every request; empty disables")
+	flag.StringVar(&o.authToken, "auth-token", env("AUTH_TOKEN", ""), "admin bearer token (or ?token=) required on every API request; empty disables auth")
+	flag.StringVar(&o.readToken, "read-token", env("READ_TOKEN", ""), "token that may only read; needs -auth-token")
 	flag.StringVar(&o.sysfs, "sysfs", env("SYSFS_NET", "/sys/class/net"), "sysfs net directory for interface counters; empty disables")
 	flag.StringVar(&o.historyDB, "history-db", env("HISTORY_DB", ""), "SQLite file for persistent history; empty keeps it in memory")
+	flag.StringVar(&o.peers, "peers", env("PEERS", ""), "comma-separated URLs of other nodes' dashboards, listed on the fleet page")
+	flag.StringVar(&o.peerToken, "peer-token", env("PEER_TOKEN", ""), "bearer token for reading the peers")
 	o.alerts.register()
 	flag.DurationVar(&o.interval, "interval", envDuration("INTERVAL", 2*time.Second), "polling interval")
 	flag.DurationVar(&o.retention, "retention", envDuration("RETENTION", 7*24*time.Hour), "how long history is kept")
@@ -91,8 +95,14 @@ func main() {
 		store.UseAlerter(alerter)
 	}
 
+	if o.peers != "" {
+		fleet := agent.NewFleet(strings.Split(o.peers, ","), o.peerToken)
+		store.UseFleet(fleet)
+		go fleet.Run(ctx)
+	}
+
 	mux := http.NewServeMux()
-	mux.Handle("/", requireToken(o.authToken, agent.Handler(store, staticFiles(o.static))))
+	mux.Handle("/", tokens{admin: o.authToken, read: o.readToken}.middleware(agent.Handler(store, staticFiles(o.static))))
 	if o.simulate {
 		simulate(ctx, store, mux, o)
 	} else {
