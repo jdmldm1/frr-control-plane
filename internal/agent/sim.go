@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"frr-control-plane/internal/graph"
-	"frr-control-plane/internal/model"
 	"math/rand/v2"
 	"net/http"
 	"sync"
 	"time"
+
+	"frr-control-plane/internal/graph"
+	"frr-control-plane/internal/model"
 )
 
 type Simulator struct {

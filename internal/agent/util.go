@@ -44,13 +44,6 @@ func sev(good bool) string {
 	return "warning"
 }
 
-func orDash(s string) string {
-	if s == "" {
-		return "-"
-	}
-	return s
-}
-
 type ring[T any] struct {
 	buf  []T
 	next int

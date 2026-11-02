@@ -101,7 +101,6 @@ func (v jsonValue) hasScalar() bool {
 	return false
 }
 
-// Containers of containers are descended; shallow objects with scalar fields are rows.
 func (v jsonValue) isRecord() bool { return v.hasScalar() && v.depth() <= 2 }
 
 var containerWords = map[string]bool{"peers": true, "neighbors": true, "bindings": true, "areas": true, "routes": true, "interfaces": true}
@@ -199,7 +198,6 @@ func recordName(path []string, row map[string]string) string {
 	return strings.Join(names, " / ")
 }
 
-// Flatten turns any FRR JSON output into columns and rows, keeping FRR's own field order.
 func Flatten(data []byte, selectKey string) ([]string, [][]string, error) {
 	root, err := readJSON(json.NewDecoder(bytes.NewReader(data)))
 	if err != nil && err != io.EOF {

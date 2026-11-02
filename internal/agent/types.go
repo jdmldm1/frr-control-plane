@@ -1,8 +1,9 @@
 package agent
 
 import (
-	"frr-control-plane/internal/model"
 	"time"
+
+	"frr-control-plane/internal/model"
 )
 
 const (

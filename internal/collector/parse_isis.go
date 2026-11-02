@@ -129,7 +129,6 @@ func ParseISISDatabase(data []byte) ([]model.ISISRouter, error) {
 
 var systemID = regexp.MustCompile(`^[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}$`)
 
-// ParseISISHostnames maps system IDs to dynamic hostnames from `show isis hostname`.
 func ParseISISHostnames(out []byte) map[string]string {
 	names := map[string]string{}
 	for _, line := range strings.Split(string(out), "\n") {

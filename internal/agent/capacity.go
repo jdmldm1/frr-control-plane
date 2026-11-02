@@ -1,6 +1,8 @@
 package agent
 
-import "sort"
+import (
+	"sort"
+)
 
 type InterfaceLoad struct {
 	Name           string  `json:"name"`

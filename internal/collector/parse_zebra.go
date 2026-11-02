@@ -138,7 +138,6 @@ func (e rawRoute) route(vrf, prefix string) model.Route {
 	return r
 }
 
-// SplitVRFs separates the default VRF's routes from the rest.
 func SplitVRFs(routes []model.Route) (def, other []model.Route) {
 	for _, r := range routes {
 		if r.VRF == "" {

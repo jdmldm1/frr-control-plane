@@ -32,3 +32,17 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: playwright-results, path: dashboard/test-results }
+
+  real-frr:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        frr: ["8.5.4", "9.1.0", "10.2.1", "10.4.1"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test -tags integration -timeout 8m -v ./test/integration
+        env:
+          FRR_IMAGE: quay.io/frrouting/frr:${{ matrix.frr }}

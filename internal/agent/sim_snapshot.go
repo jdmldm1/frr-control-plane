@@ -3,9 +3,10 @@ package agent
 import (
 	"context"
 	"fmt"
-	"frr-control-plane/internal/model"
 	"strings"
 	"time"
+
+	"frr-control-plane/internal/model"
 )
 
 func (sim *Simulator) snapshot(i int, now time.Time) model.Snapshot {

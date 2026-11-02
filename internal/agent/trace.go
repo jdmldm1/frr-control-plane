@@ -3,8 +3,9 @@ package agent
 import (
 	"context"
 	"errors"
-	"frr-control-plane/internal/model"
 	"strings"
+
+	"frr-control-plane/internal/model"
 )
 
 type Tracer func(ctx context.Context, dst string, flows int) ([]model.TraceFlow, error)

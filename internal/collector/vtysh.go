@@ -13,8 +13,6 @@ type Runner interface {
 	Run(ctx context.Context, command string) ([]byte, error)
 }
 
-// VtyshRunner runs vtysh through Command, which can be a plain "vtysh" or any
-// wrapper that ends up executing it, e.g. "docker exec frr vtysh".
 type VtyshRunner struct {
 	Command []string
 }

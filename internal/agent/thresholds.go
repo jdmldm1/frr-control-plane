@@ -1,6 +1,8 @@
 package agent
 
-import "time"
+import (
+	"time"
+)
 
 type Config struct {
 	DegradedLatencyMs float64 `json:"degradedLatencyMs"`

@@ -152,7 +152,7 @@ func (s *Store) currentIncident(e Event) *Incident {
 		return nil
 	}
 	cur := s.incidents[len(s.incidents)-1]
-	// A config change is deliberate: it always starts its own incident.
+
 	startsNew := e.Type == "config-change" || cur.Title == "Agent started" && e.Type != "agent-start" && isTrigger(e)
 	if cur.Status == incidentActive && e.Time.Sub(cur.LastActivity) <= incidentQuiet && !startsNew {
 		return cur

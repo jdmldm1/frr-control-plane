@@ -128,9 +128,9 @@ var nodeSeverity = map[string]string{StatusHealthy: "info", StatusDegraded: "war
 
 func (s *Store) trackNodeStatus(nv *NodeView) {
 	prev, seen := s.nodeStatus[nv.ID]
-	flapping := prev != StatusDown && nv.Status != StatusDown
-	// healthy <-> degraded must hold for two polls, or a latency near the threshold flaps.
-	if seen && prev != nv.Status && flapping && s.statusCandidate[nv.ID] != nv.Status {
+	bothUp := prev != StatusDown && nv.Status != StatusDown
+
+	if seen && prev != nv.Status && bothUp && s.statusCandidate[nv.ID] != nv.Status {
 		s.statusCandidate[nv.ID] = nv.Status
 		nv.Status = prev
 	} else {

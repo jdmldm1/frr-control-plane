@@ -1,6 +1,8 @@
 package agent
 
-import "frr-control-plane/internal/model"
+import (
+	"frr-control-plane/internal/model"
+)
 
 func (s *Store) Reachability() Reachability {
 	s.mu.Lock()

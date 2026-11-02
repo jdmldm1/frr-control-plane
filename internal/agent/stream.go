@@ -1,6 +1,8 @@
 package agent
 
-import "encoding/json"
+import (
+	"encoding/json"
+)
 
 type StreamMessage struct {
 	Type     string    `json:"type"`

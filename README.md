@@ -106,7 +106,7 @@ Its own sessions are measured in both directions (throughput, one-way delay, los
 
 | Link style | Source |
 | --- | --- |
-| solid | this node's OSPF, OSPFv3, BGP, IS-IS, RIP and static sessions |
+| solid | this node's OSPF, OSPFv3, BGP, IS-IS, RIP, LDP, PIM and static sessions |
 | faint | adjacencies in the OSPF or IS-IS database |
 | dotted | hops inferred from routes (ECMP included) |
 | grey dashed | floating static in standby |
@@ -115,25 +115,51 @@ Routers are named by BGP or IS-IS hostname, else router ID. A peer that never an
 
 ## Supported FRR
 
-Tested on 10.x with zebra, ospfd, ospf6d, bgpd, isisd, ripd, bfdd and staticd. Routes of every VRF are browsable in the route explorer; the graph uses the default VRF.
+Tested against real FRR 8.5, 9.1, 10.2 and 10.4 in CI. FRR 7.x works for OSPF and BGP only.
 
-Not covered: PIM, LDP, EIGRP, Babel and EVPN neighbors, per-VRF routing sessions, multiple OSPF instances, and OSPFv3 loopbacks of routers in other areas.
+| Area | What you get |
+| --- | --- |
+| OSPF, OSPFv3, BGP, IS-IS, RIP, static, BFD | links, health, incidents, hints; BGP detail (timers, prefixes, flaps, last reset); OSPF areas and ABR/ASBR roles |
+| VRFs | routes, BGP peers and OSPF neighbors of every VRF |
+| LDP, PIM, VRRP, EVPN, EIGRP, Babel, NHRP, OpenFabric, MPLS, multicast | the **Protocols** page shows whatever each running daemon reports; neighbors raise events and appear as links |
+| Capacity | interface load against link speed, peaks, errors |
+
+Not covered: multiple OSPF instances (`ospfd -n`), OSPFv3 loopbacks of routers in other areas, and writing configuration back to FRR (the revert plan is read-only).
 
 ## Features
 
-Graph with animated traffic, reachability and link tables, shortest paths, traceroute, route explorer, incidents, replay, compare two moments, "what changed" per router or link, config history, event log, webhook alerts, SQLite history. Press `/` to search, `?` for shortcuts.
+Graph with animated traffic, reachability, links, protocols and capacity pages, shortest paths, traceroute, route explorer with route history, incidents, replay, compare two moments, "what changed" per router or link, troubleshooting hints, config history with a baseline, drift alerts and a revert plan, markdown reports, and a fleet page that lists other nodes. Press `/` to search, `?` for shortcuts.
+
+## Alerts
+
+Events of the types in `ALERT_TYPES` (default: link, node, daemon, BFD, neighbor, BGP prefix drop, config drift) at or above `ALERT_MIN_SEVERITY` go to any of:
+
+| Channel | Settings |
+| --- | --- |
+| Slack, Teams, Mattermost | `ALERT_WEBHOOK` |
+| PagerDuty | `ALERT_PAGERDUTY_KEY` |
+| Email | `ALERT_SMTP`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO`, `ALERT_SMTP_USER`, `ALERT_SMTP_PASSWORD` |
+
+`-bgp-prefix-drop-pct` sets how large a loss of received prefixes counts as a drop.
+
+## Access
+
+`AUTH_TOKEN` is required on every API call (the dashboard asks once). `READ_TOKEN` additionally allows read-only access: it cannot set a baseline or run traceroute. Put the dashboard behind your own proxy for SSO.
+
+`PEERS=http://a:8080,http://b:8080` (with `PEER_TOKEN` if they need one) fills the **Fleet** page with one card per node.
 
 ## Configuration
 
-Flags or environment variables; see `agent -h`. Common: `VTY_SOCKET`, `AUTH_TOKEN`, `HISTORY_DB` (persist history), `ALERT_WEBHOOK` (Slack-compatible), `INTERVAL`.
+Flags or environment variables; see `agent -h`. Common: `VTY_SOCKET`, `HISTORY_DB` (persist history), `INTERVAL`, `SLOW_EVERY`. Tables above 20,000 routes refresh every `SLOW_EVERY` polls.
 
 ## API
 
-`/api/v1/` `topology` · `vrfs` · `stream` (SSE) · `nodes/{id}` · `links/history` · `path` · `reachability` · `events` · `incidents` · `routes` · `routes/lookup` · `changes` · `trace` · `replay/frames` · `replay/at` · `config/versions` · `config/diff`
+`/api/v1/` `topology` · `stream` (SSE) · `nodes/{id}` · `links/history` · `path` · `reachability` · `protocols` · `capacity` · `hints` · `fleet` · `events` (`q=` searches) · `incidents` · `vrfs` · `routes` · `routes/lookup` · `changes` · `trace` · `report` · `replay/frames` · `replay/at` · `config/versions` · `config/diff` · `config/baseline`
 
 ## Test
 
 ```bash
 go test ./...
-cd dashboard && npm run test:e2e     # PW_CHANNEL=chrome to use installed Chrome
+cd dashboard && npm run test:e2e                                       # PW_CHANNEL=chrome to use installed Chrome
+FRR_IMAGE=quay.io/frrouting/frr:9.1.0 go test -tags integration ./test/integration   # real FRR in Docker
 ```

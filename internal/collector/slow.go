@@ -51,7 +51,6 @@ func (c *Collector) collectSlow(ctx context.Context, running map[string]bool) sl
 	return sl
 }
 
-// isisRouters names each LSP's neighbors by hostname so links can be matched to routers.
 func (c *Collector) isisRouters(cmds *commands) []model.ISISRouter {
 	routers := fetch(cmds, "show isis database detail json", ParseISISDatabase)
 	hostnames := ParseISISHostnames(cmds.raw("show isis hostname"))

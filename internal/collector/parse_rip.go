@@ -7,7 +7,6 @@ import (
 	"frr-control-plane/internal/model"
 )
 
-// ParseRIPSources reads the "Routing Information Sources" table of `show ip rip status`.
 func ParseRIPSources(out []byte) []model.RIPSource {
 	var sources []model.RIPSource
 	inTable := false
