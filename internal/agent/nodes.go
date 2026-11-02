@@ -30,6 +30,7 @@ func (nv *NodeView) degrade(reason string) {
 
 func (v *view) nodeView(r *router) NodeView {
 	nv := NodeView{ID: v.name(r.rid), RouterID: r.rid, Self: r.rid == v.selfRID, Sources: sortedKeys(r.sources), Loopback6: v.lo6[r.rid]}
+	v.ospfRole(&nv)
 	switch {
 	case nv.Self:
 		nv.Loopback6 = loopbackOf(v.snap.Interfaces, true)
@@ -42,6 +43,21 @@ func (v *view) nodeView(r *router) NodeView {
 		v.remoteHealth(&nv)
 	}
 	return nv
+}
+
+func (v *view) ospfRole(nv *NodeView) {
+	for _, lsa := range v.snap.OSPFRouters {
+		if lsa.RouterID != nv.RouterID {
+			continue
+		}
+		nv.OSPFAreas = lsa.Areas
+		if lsa.ABR {
+			nv.Roles = append(nv.Roles, "ABR")
+		}
+		if lsa.ASBR {
+			nv.Roles = append(nv.Roles, "ASBR")
+		}
+	}
 }
 
 func (v *view) remoteHealth(nv *NodeView) {

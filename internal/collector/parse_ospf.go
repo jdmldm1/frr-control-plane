@@ -114,6 +114,8 @@ func ParseOSPFRouterLSAs(data []byte) ([]model.OSPFRouterLSA, error) {
 		RouterLinkStates struct {
 			Areas map[string][]struct {
 				AdvertisingRouter string `json:"advertisingRouter"`
+				ABR               bool   `json:"abr"`
+				ASBR              bool   `json:"asbr"`
 				RouterLinks       map[string]struct {
 					LinkType                string `json:"linkType"`
 					DesignatedRouterAddress string `json:"designatedRouterAddress"`
@@ -130,13 +132,15 @@ func ParseOSPFRouterLSAs(data []byte) ([]model.OSPFRouterLSA, error) {
 		return nil, fmt.Errorf("parse ospf router lsas: %w", err)
 	}
 	byRouter := map[string]*model.OSPFRouterLSA{}
-	for _, lsas := range raw.RouterLinkStates.Areas {
+	for area, lsas := range raw.RouterLinkStates.Areas {
 		for _, l := range lsas {
 			r, ok := byRouter[l.AdvertisingRouter]
 			if !ok {
 				r = &model.OSPFRouterLSA{RouterID: l.AdvertisingRouter}
 				byRouter[l.AdvertisingRouter] = r
 			}
+			r.ABR, r.ASBR = r.ABR || l.ABR, r.ASBR || l.ASBR
+			r.Areas = append(r.Areas, area)
 			for _, k := range sortedKeys(l.RouterLinks) {
 				rl := l.RouterLinks[k]
 				lt := strings.ToLower(rl.LinkType)

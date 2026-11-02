@@ -37,6 +37,8 @@ type NodeView struct {
 	Route6    *RouteInfo `json:"route6,omitempty"`
 
 	Daemons       []string  `json:"daemons,omitempty"`
+	Roles         []string  `json:"roles,omitempty"`
+	OSPFAreas     []string  `json:"ospfAreas,omitempty"`
 	LastSeen      time.Time `json:"lastSeen"`
 	RouteCount    int       `json:"routeCount,omitempty"`
 	NeighborCount int       `json:"neighborCount,omitempty"`

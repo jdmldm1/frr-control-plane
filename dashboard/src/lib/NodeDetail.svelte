@@ -53,6 +53,7 @@
       <div class="kv">
         <span>Status</span><b style="color:{stateColor[node.status]}">{node.status}</b>
         <span>Router ID</span><b>{node.routerId}</b>
+        {#if node.roles?.length}<span>OSPF role</span><b>{node.roles.join(', ')} · area{node.ospfAreas.length > 1 ? 's' : ''} {node.ospfAreas.join(', ')}</b>{/if}
         <span>Known via</span><b>{node.sources.join(', ')}</b>
         <span>Route</span><b>{node.route ? `${node.route.prefix} · ${node.route.protocol} · metric ${node.route.metric}` : 'none'}</b>
         <span>Next hop{node.route?.nextHops?.length > 1 ? 's (ECMP)' : ''}</span><b>{node.route ? hopList(node.route) : '–'}</b>
@@ -74,6 +75,7 @@
     <div class="kv">
       <span>Health</span><b style="color:{stateColor[node.status]}">{node.health} · {node.status}</b>
       <span>Router ID</span><b>{node.routerId || '–'}</b>
+      {#if node.roles?.length}<span>OSPF role</span><b>{node.roles.join(', ')} · area{node.ospfAreas.length > 1 ? 's' : ''} {node.ospfAreas.join(', ')}</b>{/if}
       <span>Last seen</span><b>{ago(node.lastSeen)}</b>
       <span>Neighbors</span><b>{node.neighborsUp}/{node.neighborCount} up</b>
       <span>Routes</span><b>{node.routeCount}{snap?.ospfLsaCount ? ` · ${snap.ospfLsaCount} LSAs` : ''}</b>

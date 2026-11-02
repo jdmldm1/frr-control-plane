@@ -102,6 +102,9 @@ func (n OSPFNeighbor) Full() bool {
 
 type OSPFRouterLSA struct {
 	RouterID string           `json:"routerId"`
+	Areas    []string         `json:"areas,omitempty"`
+	ABR      bool             `json:"abr,omitempty"`
+	ASBR     bool             `json:"asbr,omitempty"`
 	Links    []OSPFRouterLink `json:"links"`
 }
 

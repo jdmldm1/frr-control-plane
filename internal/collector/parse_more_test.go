@@ -120,3 +120,22 @@ func TestParseISISDatabaseFromOlderFRR(t *testing.T) {
 		t.Fatalf("neighbors=%+v err=%v", neighbors, err)
 	}
 }
+
+func TestOSPFRouterRolesAndAreas(t *testing.T) {
+	routers, err := ParseOSPFRouterLSAs(read(t, "ospf-router-2area.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	abrs := 0
+	for _, r := range routers {
+		if r.ABR {
+			abrs++
+			if len(r.Areas) < 2 {
+				t.Errorf("an ABR sits in several areas: %+v", r)
+			}
+		}
+	}
+	if abrs == 0 {
+		t.Fatal("no ABR found in a two-area database")
+	}
+}
