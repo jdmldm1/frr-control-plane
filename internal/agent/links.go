@@ -154,6 +154,7 @@ func (v *view) localLinks() {
 	v.ospf6Adjacencies()
 	v.isisAdjacencies()
 	v.ripAdjacencies()
+	v.tableAdjacencies()
 	v.bgpAdjacencies()
 	v.staticAdjacencies()
 }
@@ -216,6 +217,19 @@ func (v *view) isisCost(neighbor string) float64 {
 func (v *view) ripAdjacencies() {
 	for _, s := range v.snap.RIPSources {
 		v.addLocal(adjacency{peerAddr: s.Address, proto: "rip", up: true, cost: 1, bfd: v.bfdFor(s.Address, "")})
+	}
+}
+
+func (v *view) tableAdjacencies() {
+	for _, s := range tableSessions(v.snap) {
+		if s.Peer == "" {
+			continue
+		}
+		reason := ""
+		if !s.Up {
+			reason = s.Protocol + " session " + s.State
+		}
+		v.addLocal(adjacency{peerAddr: s.Peer, peerRID: s.RouterID, proto: strings.ToLower(s.Protocol), up: s.Up, reason: reason, cost: defaultOSPFCost})
 	}
 }
 

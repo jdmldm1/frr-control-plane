@@ -164,3 +164,12 @@ func (s *Store) RoutePrefixes(vrf string) []RouteSummary {
 	sort.Slice(out, func(a, b int) bool { return out[a].Prefix < out[b].Prefix })
 	return out
 }
+
+func (s *Store) Protocols() []model.Table {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.snap == nil || s.snap.Tables == nil {
+		return []model.Table{}
+	}
+	return s.snap.Tables
+}

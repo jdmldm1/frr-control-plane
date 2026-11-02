@@ -24,6 +24,13 @@ func neighborSessions(snap *model.Snapshot) []session {
 	for _, n := range snap.ISISNeighbors {
 		out = append(out, session{"isis/" + n.System, "IS-IS neighbor " + n.System, n.State, n.Up()})
 	}
+	for _, s := range tableSessions(snap) {
+		state := s.State
+		if state == "" {
+			state = "present"
+		}
+		out = append(out, session{strings.ToLower(s.Protocol) + "/" + s.Key, s.Protocol + " " + s.Key, state, s.Up})
+	}
 	for _, p := range snap.BGPPeers {
 		out = append(out, session{"bgp/" + p.Address, "BGP peer " + p.Address, p.State, p.Established()})
 	}
@@ -158,4 +165,12 @@ func (s *Store) diffSnapshots(old, cur *model.Snapshot) {
 	if s.diffRoutes(old, cur) && !s.kernelTimed {
 		s.routeChanged(s.now())
 	}
+}
+
+func tableSessions(snap *model.Snapshot) []model.Session {
+	var out []model.Session
+	for _, t := range snap.Tables {
+		out = append(out, t.Sessions()...)
+	}
+	return out
 }

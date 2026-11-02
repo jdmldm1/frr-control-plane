@@ -7,6 +7,7 @@
     ['g i', 'incidents'],
     ['g r', 'reachability'],
     ['g l', 'links'],
+    ['g o', 'protocols'],
     ['g p', 'route explorer'],
     ['g d', 'compare two moments'],
     ['g c', 'config history'],

@@ -153,6 +153,9 @@ func (v *view) countNeighbors(nv *NodeView) {
 	for _, n := range v.snap.ISISNeighbors {
 		count(n.Up())
 	}
+	for _, s := range tableSessions(v.snap) {
+		count(s.Up)
+	}
 	for _, p := range v.snap.BGPPeers {
 		count(p.Established())
 	}

@@ -3,6 +3,7 @@
   import { app, connect, select, startReplay, unlock } from './lib/state.svelte.js';
   import { stateColor, severityColor, fmtTime, fmtMs } from './lib/util.js';
   import Reach from './lib/Reach.svelte';
+  import Protocols from './lib/Protocols.svelte';
   import Incidents from './lib/Incidents.svelte';
   import Config from './lib/Config.svelte';
   import Routes from './lib/Routes.svelte';
@@ -18,7 +19,7 @@
   import Icon from './lib/Icon.svelte';
 
   const sections = [
-    { title: 'Topology', items: ['graph', 'links', 'reachability'] },
+    { title: 'Topology', items: ['graph', 'links', 'reachability', 'protocols'] },
     { title: 'Analyze', items: ['routes', 'compare', 'incidents'] },
     { title: 'System', items: ['config', 'events'] },
   ];
@@ -26,13 +27,14 @@
     graph: 'The network as this node sees it',
     links: 'Every session and inferred hop, with BFD',
     reachability: 'End-to-end latency to every known router',
+    protocols: 'What every running FRR daemon reports',
     routes: 'Every candidate route and why one won',
     compare: 'Two moments side by side',
     incidents: 'Grouped failures and their recovery',
     config: 'Running configuration history',
     events: 'Everything this node noticed',
   };
-  const goKeys = { g: 'graph', i: 'incidents', r: 'reachability', l: 'links', p: 'routes', d: 'compare', c: 'config', e: 'events' };
+  const goKeys = { g: 'graph', i: 'incidents', r: 'reachability', l: 'links', p: 'routes', d: 'compare', c: 'config', e: 'events', o: 'protocols' };
   let lastG = 0;
   let token = $state('');
 
@@ -180,6 +182,7 @@
       <div class="view">
         {#if app.view === 'graph'}{#await import('./lib/GraphView.svelte') then m}<m.default />{/await}
         {:else if app.view === 'reachability'}<Reach />
+        {:else if app.view === 'protocols'}<Protocols />
         {:else if app.view === 'incidents'}<Incidents />
         {:else if app.view === 'routes'}<Routes />
         {:else if app.view === 'compare'}<Compare />

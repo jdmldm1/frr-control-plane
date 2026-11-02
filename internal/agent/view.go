@@ -158,6 +158,7 @@ func (v *view) discover() {
 	v.discoverOSPF6()
 	v.discoverISIS()
 	v.discoverRIP()
+	v.discoverTableSessions()
 	v.discoverBGPLoopbacks()
 	v.discoverStatic()
 	v.discoverHostRoutes()
@@ -212,6 +213,23 @@ func (v *view) discoverRIP() {
 			v.addr[s.Address] = s.Address
 		}
 		v.router(v.addr[s.Address], "rip", "")
+	}
+}
+
+func (v *view) discoverTableSessions() {
+	for _, s := range tableSessions(v.snap) {
+		if s.Peer == "" {
+			continue
+		}
+		rid := s.RouterID
+		if rid == "" || rid == "0.0.0.0" {
+			rid = v.addr[s.Peer]
+		}
+		if rid == "" {
+			rid = s.Peer
+		}
+		v.addr[s.Peer] = rid
+		v.router(rid, strings.ToLower(s.Protocol), "")
 	}
 }
 

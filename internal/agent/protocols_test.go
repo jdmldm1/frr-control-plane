@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -105,5 +106,37 @@ func TestRoutedRouterWithoutAgentIsUnknownNotDown(t *testing.T) {
 		if n.ID == "isis2" && n.Status != StatusUnknown {
 			t.Fatalf("isis2 = %s %v, want unknown", n.Status, n.Reasons)
 		}
+	}
+}
+
+func TestTableSessionsBecomeLinksAndEvents(t *testing.T) {
+	ldp := model.Table{Protocol: "LDP", Title: "Neighbors",
+		Columns: []string{"neighborId", "state", "transportAddress"},
+		Rows:    [][]string{{"10.8.0.2", "OPERATIONAL", "172.21.0.12"}},
+		Session: &model.SessionShape{State: "state", Up: []string{"OPERATIONAL"}, Peer: "transportAddress", RouterID: "neighborId"}}
+	s := NewStore(DefaultConfig(), "isis1")
+	snap := isisSnapshot(nil)
+	snap.Tables = []model.Table{ldp}
+	s.Ingest(snap)
+
+	link, ok := findLink(s.Topology(), "isis1>10.8.0.2:ldp")
+	if !ok || link.Seen != SeenLocal || link.State != StateUp {
+		t.Fatalf("ldp link = %+v ok=%v", link, ok)
+	}
+
+	down := isisSnapshot(nil)
+	ldp.Rows = [][]string{{"10.8.0.2", "NON EXISTENT", "172.21.0.12"}}
+	down.Tables = []model.Table{ldp}
+	down.Timestamp = snap.Timestamp.Add(2 * time.Second)
+	s.Ingest(down)
+	found := false
+	for _, e := range s.Events(50, "") {
+		found = found || strings.Contains(e.Details, "LDP") && strings.Contains(e.Details, "NON EXISTENT")
+	}
+	if !found {
+		t.Fatalf("no LDP state-change event in %+v", s.Events(50, ""))
+	}
+	if p := s.Protocols(); len(p) != 1 || p[0].Protocol != "LDP" {
+		t.Fatalf("protocols = %+v", p)
 	}
 }

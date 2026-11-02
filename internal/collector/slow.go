@@ -16,6 +16,7 @@ type slowData struct {
 	ospf6Prefixes []model.OSPF6Prefix
 	bgpRoutes     []model.BGPRoute
 	isisRouters   []model.ISISRouter
+	tables        []model.Table
 	bgpIdentity   map[string]BGPNeighborInfo
 	routerID      string
 	errors        []string
@@ -45,6 +46,7 @@ func (c *Collector) collectSlow(ctx context.Context, running map[string]bool) sl
 			sl.routerID = routerIDFrom(ipv4)
 		}
 	}
+	sl.tables = collectTables(ctx, c.Runner, running, false)
 	sl.errors = cmds.errors
 	return sl
 }

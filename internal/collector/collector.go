@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"bytes"
 	"context"
 	"net/netip"
 	"os"
@@ -43,7 +44,7 @@ func (c *commands) raw(cmd string) []byte {
 }
 
 func parse[T any](c *commands, out []byte, f func([]byte) (T, error)) (v T) {
-	if out == nil {
+	if len(bytes.TrimSpace(out)) == 0 {
 		return
 	}
 	v, err := f(out)
@@ -107,6 +108,7 @@ func (c *Collector) Collect(ctx context.Context, remote []model.ProbeTarget) mod
 		s.BFDPeers = fetch(cmds, "show bfd peers json", ParseBFDPeers)
 	}
 
+	s.Tables = collectTables(ctx, c.Runner, running, true)
 	c.refreshSlow(ctx, &s, running)
 	c.applySlow(&s)
 	s.Errors = append(cmds.errors, c.slow.errors...)
@@ -142,6 +144,7 @@ func (c *Collector) applySlow(s *model.Snapshot) {
 	}
 	s.OSPFRouters, s.OSPFNetworks, s.OSPFLSACount = sl.ospfRouters, sl.ospfNetworks, sl.ospfLSAs
 	s.OSPF6Prefixes, s.BGPRoutes, s.ISISRouters = sl.ospf6Prefixes, sl.bgpRoutes, sl.isisRouters
+	s.Tables = append(s.Tables, sl.tables...)
 	s.RouterID = sl.routerID
 	if s.RouterID == "" {
 		s.RouterID = loopbackAddress(s.Interfaces, false)
