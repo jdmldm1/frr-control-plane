@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"frr-control-plane/internal/model"
+	// nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used - packet payload filler, not a secret
 	"math/rand/v2"
 	"net"
 	"syscall"
@@ -22,7 +23,7 @@ func Trace(ctx context.Context, src, dst string, port, flows, maxHops int) ([]mo
 	if err != nil {
 		return nil, err
 	}
-	defer icmp.Close()
+	defer func() { _ = icmp.Close() }()
 	var out []model.TraceFlow
 	for f := 0; f < flows && ctx.Err() == nil; f++ {
 		flow, err := traceFlow(ctx, icmp.(*net.IPConn), net.ParseIP(src), dstIP, port, maxHops)
@@ -47,7 +48,7 @@ func traceFlow(ctx context.Context, icmp *net.IPConn, src, dst net.IP, port, max
 			return model.TraceFlow{}, err
 		}
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	srcPort := conn.LocalAddr().(*net.UDPAddr).Port
 	flow := model.TraceFlow{SrcPort: srcPort}
 	answers := make(chan traceAnswer, 16)
@@ -62,7 +63,7 @@ func traceFlow(ctx context.Context, icmp *net.IPConn, src, dst net.IP, port, max
 				return
 			default:
 			}
-			icmp.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+			_ = icmp.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
 			n, from, err := icmp.ReadFrom(buf)
 			if err != nil {
 				continue
@@ -89,7 +90,7 @@ func traceFlow(ctx context.Context, icmp *net.IPConn, src, dst net.IP, port, max
 	go func() {
 		buf := make([]byte, 64)
 		for {
-			conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+			_ = conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
 			n, _, err := conn.ReadFromUDP(buf)
 			select {
 			case <-stop:
@@ -111,10 +112,10 @@ func traceFlow(ctx context.Context, icmp *net.IPConn, src, dst net.IP, port, max
 	}
 	pkt := make([]byte, packetSize)
 	binary.BigEndian.PutUint32(pkt, probeMagic)
-	binary.BigEndian.PutUint64(pkt[24:], rand.Uint64())
+	binary.BigEndian.PutUint64(pkt[24:], rand.Uint64()) // #nosec G404 -- packet payload filler, not a secret
 	for ttl := 1; ttl <= maxHops && ctx.Err() == nil; ttl++ {
 		var serr error
-		raw.Control(func(fd uintptr) {
+		_ = raw.Control(func(fd uintptr) {
 			serr = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IP, syscall.IP_TTL, ttl)
 		})
 		if serr != nil {
@@ -126,7 +127,7 @@ func traceFlow(ctx context.Context, icmp *net.IPConn, src, dst net.IP, port, max
 			for len(answers) > 0 {
 				<-answers
 			}
-			binary.BigEndian.PutUint32(pkt[4:], uint32(ttl))
+			binary.BigEndian.PutUint32(pkt[4:], uint32(ttl)) // #nosec G115 -- TTL is at most traceMaxHops (12)
 			sent := time.Now()
 			if _, err := conn.WriteToUDP(pkt, &net.UDPAddr{IP: dst, Port: port}); err != nil {
 				return flow, err

@@ -122,7 +122,7 @@ func TestCollectOnlyRunsDetectedDaemons(t *testing.T) {
 
 func TestParseLSDBAndBGPNeighbors(t *testing.T) {
 	read := func(name string) []byte {
-		b, err := os.ReadFile("testdata/" + name)
+		b, err := os.ReadFile("testdata/" + name) // #nosec G304 -- test fixture
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +148,7 @@ func TestParseLSDBAndBGPNeighbors(t *testing.T) {
 
 func TestParseLabFeatures(t *testing.T) {
 	read := func(name string) []byte {
-		b, err := os.ReadFile("testdata/" + name)
+		b, err := os.ReadFile("testdata/" + name) // #nosec G304 -- test fixture
 		if err != nil {
 			t.Fatal(err)
 		}

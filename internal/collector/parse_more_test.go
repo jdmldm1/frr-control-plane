@@ -7,7 +7,7 @@ import (
 
 func read(t *testing.T, name string) []byte {
 	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
+	b, err := os.ReadFile("testdata/" + name) // #nosec G304 -- test fixture
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,18 +4,21 @@ on:
   push:
     tags: ["v*"]
 
-permissions:
-  contents: write
-  packages: write
+permissions: {}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/frr-control-plane
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -26,12 +29,17 @@ jobs:
           docker build -t "$IMAGE:$version" -t "$IMAGE:latest" .
           docker push "$IMAGE:$version"
           docker push "$IMAGE:latest"
+      - uses: zarf-dev/setup-zarf@10e539efed02f75ec39eb8823e22a5c795f492ae  # v1.0.1
+        with:
+          version: v0.89.0
       - name: Build the Zarf package
         run: |
           version="${GITHUB_REF_NAME#v}"
           sed -i "s#ghcr.io/jdmldm1/frr-control-plane:[0-9.]*#$IMAGE:$version#; s#^  version: .*#  version: $version#" zarf.yaml deploy/kubernetes/frr-with-agent.yaml
-          curl -sL https://github.com/zarf-dev/zarf/releases/latest/download/zarf_linux_amd64 -o zarf && chmod +x zarf
-          ./zarf package create . --confirm --skip-sbom --output .
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: zarf-package-frr-control-plane-*.tar.zst
+          zarf package create . --confirm --skip-sbom --output .
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" zarf-package-frr-control-plane-*.tar.zst --clobber

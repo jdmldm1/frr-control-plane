@@ -14,21 +14,33 @@ spec:
   template:
     metadata:
       labels: {app: frr}
+    # nosemgrep: yaml.kubernetes.security.run-as-non-root.run-as-non-root - FRR and the agent need root (see .trivyignore.yaml)
     spec:
+      # nosemgrep: yaml.kubernetes.security.hostnetwork-pod.hostnetwork-pod - FRR routes for the node
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       containers:
         - name: frr
           image: quay.io/frrouting/frr:10.2.1
+          # nosemgrep: yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation - FRR starts as root and drops to the frr user itself
           securityContext:
             capabilities: {add: [NET_ADMIN, SYS_ADMIN, NET_RAW]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
           volumeMounts:
             - {name: frr-run, mountPath: /var/run/frr}
             - {name: frr-config, mountPath: /etc/frr}
         - name: agent
           image: ghcr.io/jdmldm1/frr-control-plane:0.1.0
           securityContext:
-            capabilities: {add: [NET_RAW]}
+            allowPrivilegeEscalation: false
+            # NET_RAW for probes; DAC_OVERRIDE so root can open the frr-owned vty sockets
+            capabilities: {drop: [ALL], add: [NET_RAW, DAC_OVERRIDE]}
+            seccompProfile: {type: RuntimeDefault}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
           env:
             - {name: VTY_SOCKET, value: /var/run/frr}
             - {name: LISTEN_ADDR, value: ":8080"}

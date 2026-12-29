@@ -9,7 +9,11 @@ import (
 
 func TestEchoProbeRoundTrip(t *testing.T) {
 	const port = 17946
-	go ServeEcho(t.Context(), port)
+	go func() {
+		if err := ServeEcho(t.Context(), port); err != nil {
+			t.Error(err)
+		}
+	}()
 	time.Sleep(100 * time.Millisecond)
 
 	prober := Prober{Port: port, Count: 4, Spacing: 5 * time.Millisecond, Timeout: 300 * time.Millisecond}

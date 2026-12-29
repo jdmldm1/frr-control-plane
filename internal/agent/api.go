@@ -20,7 +20,7 @@ type api struct {
 
 func Handler(s *Store, static fs.FS) http.Handler {
 	a := &api{store: s, mux: http.NewServeMux()}
-	a.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+	a.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok")) })
 	a.mux.HandleFunc("GET /api/v1/stream", func(w http.ResponseWriter, r *http.Request) { stream(s, w, r) })
 	a.networkRoutes()
 	a.routingRoutes()
@@ -43,7 +43,7 @@ func (a *api) get(pattern string, fn func(*http.Request) (any, error)) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		default:
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(body)
+			_ = json.NewEncoder(w).Encode(body)
 		}
 	})
 }
@@ -104,7 +104,8 @@ func stream(s *Store, w http.ResponseWriter, r *http.Request) {
 	defer unsubscribe()
 
 	send := func(data []byte) {
-		fmt.Fprintf(w, "data: %s\n\n", data)
+		// nosemgrep: go.lang.security.audit.xss.no-fprintf-to-responsewriter.no-fprintf-to-responsewriter - server-sent event of our own JSON
+		_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
 		flusher.Flush()
 	}
 	topo := s.Topology()
@@ -120,7 +121,7 @@ func stream(s *Store, w http.ResponseWriter, r *http.Request) {
 		case data := <-updates:
 			send(data)
 		case <-keepalive.C:
-			fmt.Fprint(w, ": keepalive\n\n")
+			_, _ = fmt.Fprint(w, ": keepalive\n\n")
 			flusher.Flush()
 		}
 	}

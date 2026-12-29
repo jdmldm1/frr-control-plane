@@ -24,7 +24,7 @@ func WatchKernel(ctx context.Context, emit func(KernelEvent)) error {
 	if err != nil {
 		return fmt.Errorf("netlink socket: %w", err)
 	}
-	defer syscall.Close(fd)
+	defer func() { _ = syscall.Close(fd) }()
 	sa := &syscall.SockaddrNetlink{Family: syscall.AF_NETLINK,
 		Groups: rtmgrpLink | rtmgrpIPv4Route | rtmgrpIPv6Route}
 	if err := syscall.Bind(fd, sa); err != nil {
@@ -32,12 +32,12 @@ func WatchKernel(ctx context.Context, emit func(KernelEvent)) error {
 	}
 
 	tv := syscall.Timeval{Sec: 1}
-	syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv)
+	_ = syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv)
 
 	oper := map[int32]bool{}
 	if ifs, err := net.Interfaces(); err == nil {
 		for _, i := range ifs {
-			oper[int32(i.Index)] = i.Flags&net.FlagUp != 0 && i.Flags&net.FlagRunning != 0
+			oper[int32(i.Index)] = i.Flags&net.FlagUp != 0 && i.Flags&net.FlagRunning != 0 // #nosec G115 -- kernel interface indexes fit in int32
 		}
 	}
 	buf := make([]byte, 1<<16)
@@ -64,7 +64,7 @@ func WatchKernel(ctx context.Context, emit func(KernelEvent)) error {
 				if len(m.Data) < syscall.SizeofIfInfomsg {
 					continue
 				}
-				info := (*syscall.IfInfomsg)(unsafe.Pointer(&m.Data[0]))
+				info := (*syscall.IfInfomsg)(unsafe.Pointer(&m.Data[0])) // #nosec G103 -- netlink message header cast, length checked above
 				running := info.Flags&syscall.IFF_RUNNING != 0 && info.Flags&syscall.IFF_UP != 0
 				prev, seen := oper[info.Index]
 				oper[info.Index] = running
@@ -94,7 +94,7 @@ func parseRoute(m syscall.NetlinkMessage, now time.Time) (KernelEvent, bool) {
 	if len(m.Data) < syscall.SizeofRtMsg {
 		return KernelEvent{}, false
 	}
-	rt := (*syscall.RtMsg)(unsafe.Pointer(&m.Data[0]))
+	rt := (*syscall.RtMsg)(unsafe.Pointer(&m.Data[0])) // #nosec G103 -- netlink message header cast, length checked above
 	if rt.Table != syscall.RT_TABLE_MAIN || rt.Type != syscall.RTN_UNICAST {
 		return KernelEvent{}, false
 	}

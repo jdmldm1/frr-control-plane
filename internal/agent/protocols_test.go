@@ -227,7 +227,7 @@ func TestSearchEventsInHistoryDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s := NewStore(DefaultConfig(), "isis1")
 	if err := s.UseHistory(db); err != nil {
 		t.Fatal(err)

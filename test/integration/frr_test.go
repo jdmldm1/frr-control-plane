@@ -23,7 +23,7 @@ const (
 
 func docker(t *testing.T, args ...string) string {
 	t.Helper()
-	out, err := exec.Command("docker", args...).CombinedOutput()
+	out, err := exec.Command("docker", args...).CombinedOutput() // #nosec G204 G702 -- test helper running docker with test-built arguments
 	if err != nil {
 		t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
@@ -34,7 +34,7 @@ func startRouter(t *testing.T, image, network string, n int) string {
 	t.Helper()
 	name := fmt.Sprintf("frr-it-%d-%d", os.Getpid(), n)
 	docker(t, "create", "--name", name, "--network", network, "--ip", fmt.Sprintf("10.231.7.1%d", n), "--privileged", image)
-	t.Cleanup(func() { exec.Command("docker", "rm", "-f", name).Run() })
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", name).Run() }) // #nosec G204 -- test cleanup
 	docker(t, "cp", "testdata/daemons", name+":/etc/frr/daemons")
 	docker(t, "cp", fmt.Sprintf("testdata/node%d.conf", n), name+":/etc/frr/frr.conf")
 	docker(t, "start", name)
@@ -70,7 +70,7 @@ func TestRealFRR(t *testing.T) {
 	}
 	network := fmt.Sprintf("frr-it-%d", os.Getpid())
 	docker(t, "network", "create", "--subnet", subnet, network)
-	t.Cleanup(func() { exec.Command("docker", "network", "rm", network).Run() })
+	t.Cleanup(func() { _ = exec.Command("docker", "network", "rm", network).Run() }) // #nosec G204 -- test cleanup
 	first := startRouter(t, image, network, 1)
 	startRouter(t, image, network, 2)
 
@@ -83,7 +83,7 @@ func TestRealFRR(t *testing.T) {
 		time.Sleep(3 * time.Second)
 	}
 	if !converged(snap) {
-		logs, _ := exec.Command("docker", "logs", "--tail", "60", first).CombinedOutput()
+		logs, _ := exec.Command("docker", "logs", "--tail", "60", first).CombinedOutput() // #nosec G204 -- container name built by the test
 		t.Logf("%s logs:\n%s", first, logs)
 		t.Fatalf("%s never converged: ospf=%+v bgp=%+v isis=%+v errors=%v", image, snap.OSPFNeighbors, snap.BGPPeers, snap.ISISNeighbors, snap.Errors)
 	}

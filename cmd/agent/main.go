@@ -31,7 +31,9 @@ func main() {
 	if o.once {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
-		enc.Encode(frr.Collect(ctx, nil))
+		if err := enc.Encode(frr.Collect(ctx, nil)); err != nil {
+			log.Fatal(err)
+		}
 		return
 	}
 
@@ -65,7 +67,7 @@ func useHistory(store *agent.Store, o options) (closeDB func()) {
 	if err := store.UseHistory(db); err != nil {
 		log.Fatalf("history: %v", err)
 	}
-	return func() { db.Close() }
+	return func() { _ = db.Close() }
 }
 
 func simulate(ctx context.Context, store *agent.Store, mux *http.ServeMux, o options) {
@@ -119,12 +121,12 @@ func selfRouterID(store *agent.Store) string {
 }
 
 func serve(ctx context.Context, handler http.Handler, addr string) {
-	srv := &http.Server{Addr: addr, Handler: handler}
+	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
-		srv.Shutdown(shutdown)
+		_ = srv.Shutdown(shutdown)
 	}()
 	log.Printf("dashboard on %s", addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {

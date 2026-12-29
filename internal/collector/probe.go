@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"math"
+	// nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used - probe session ids, not secrets
 	"math/rand/v2"
 	"net"
 	"sync"
@@ -62,7 +63,7 @@ func (p Prober) probe(ctx context.Context, addr string) model.Probe {
 	if err != nil {
 		return result
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	return p.summarize(result, p.exchange(ctx, conn, &net.UDPAddr{IP: ip, Port: p.Port}))
 }
 
@@ -87,7 +88,7 @@ func listenFrom(src string) (*net.UDPConn, error) {
 }
 
 func (p Prober) exchange(ctx context.Context, conn *net.UDPConn, target *net.UDPAddr) *exchange {
-	session := rand.Uint64()
+	session := rand.Uint64() // #nosec G404 -- probe session id, not a secret
 	x := &exchange{rtt: make([]float64, p.Count), forward: make([]float64, p.Count)}
 	for i := range x.rtt {
 		x.rtt[i], x.forward[i] = -1, -1
@@ -112,7 +113,7 @@ func (p Prober) exchange(ctx context.Context, conn *net.UDPConn, target *net.UDP
 	send := func(seq uint32) {
 		binary.BigEndian.PutUint32(packet[4:], seq)
 		binary.BigEndian.PutUint64(packet[8:], uint64(time.Now().UnixNano()))
-		conn.WriteToUDP(packet, target)
+		_, _ = conn.WriteToUDP(packet, target)
 	}
 	for i := 0; i < p.Count && ctx.Err() == nil; i++ {
 		send(uint32(i))
@@ -123,7 +124,7 @@ func (p Prober) exchange(ctx context.Context, conn *net.UDPConn, target *net.UDP
 		time.Sleep(p.Spacing)
 		send(queryFlag | uint32(q))
 	}
-	conn.SetReadDeadline(time.Now().Add(p.Timeout))
+	_ = conn.SetReadDeadline(time.Now().Add(p.Timeout))
 	<-done
 	return x
 }
@@ -138,8 +139,8 @@ func (x *exchange) receive(packet []byte, session uint64, now int64) {
 	if seq&queryFlag != 0 || int(seq) >= len(x.rtt) || x.rtt[seq] >= 0 {
 		return
 	}
-	sent := int64(binary.BigEndian.Uint64(packet[8:]))
-	received := int64(binary.BigEndian.Uint64(packet[16:]))
+	sent := int64(binary.BigEndian.Uint64(packet[8:]))      // #nosec G115 -- nanosecond timestamps written by our own prober
+	received := int64(binary.BigEndian.Uint64(packet[16:])) // #nosec G115 -- nanosecond timestamps written by our own prober
 	x.rtt[seq] = float64(now-sent) / 1e6
 	x.forward[seq] = float64(received-sent) / 1e6
 }

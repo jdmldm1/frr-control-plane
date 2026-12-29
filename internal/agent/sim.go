@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	// nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used - deterministic simulator
 	"math/rand/v2"
 	"net/http"
 	"sync"
@@ -50,7 +51,7 @@ type simLink struct {
 }
 
 func newMesh() *Simulator {
-	sim := &Simulator{rng: rand.New(rand.NewPCG(1, 2))}
+	sim := &Simulator{rng: rand.New(rand.NewPCG(1, 2))} // #nosec G404 -- deterministic simulator, not security
 	add := func(name string, daemons ...string) {
 		i := len(sim.nodes) + 1
 		sim.nodes = append(sim.nodes, &simNode{name: name,
@@ -186,7 +187,7 @@ func (l *simLink) oneWay(i int) float64 {
 
 func (sim *Simulator) linkByID(id string) *simLink {
 	var i int
-	fmt.Sscan(id, &i)
+	_, _ = fmt.Sscan(id, &i)
 	return sim.links[i]
 }
 
@@ -219,7 +220,7 @@ func (sim *Simulator) HandleFault(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]string{"ok": f.Kind + " " + f.A + "-" + f.B})
+	_ = json.NewEncoder(w).Encode(map[string]string{"ok": f.Kind + " " + f.A + "-" + f.B})
 }
 
 func (sim *Simulator) applyFault(f FaultRequest) error {

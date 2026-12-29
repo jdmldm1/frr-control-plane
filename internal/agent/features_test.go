@@ -151,13 +151,13 @@ func TestHistoryPersistence(t *testing.T) {
 		t.Fatal("no node history")
 	}
 	n := len(s.Events(1000, ""))
-	h.Close()
+	_ = h.Close()
 
 	h2, err := OpenHistory(path, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer h2.Close()
+	defer func() { _ = h2.Close() }()
 	s2 := NewStore(DefaultConfig(), "frr-control-plane")
 	if err := s2.UseHistory(h2); err != nil {
 		t.Fatal(err)
@@ -173,7 +173,9 @@ func TestAlertWebhook(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		var m map[string]any
-		json.Unmarshal(b, &m)
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Error(err)
+		}
 		mu.Lock()
 		got = append(got, m)
 		mu.Unlock()

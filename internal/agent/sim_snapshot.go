@@ -91,7 +91,7 @@ func (sim *Simulator) addRemoteRouters(s *model.Snapshot, i int, now time.Time) 
 			hops = append(hops, sim.linkByID(edge))
 			from = append(from, sim.index(path.Nodes[k]))
 		}
-		if !(hops[0].proto == "static" && len(hops) == 1) {
+		if hops[0].proto != "static" || len(hops) != 1 {
 			_, nextHop, _, _ := hops[0].end(i)
 			s.Routes = append(s.Routes, model.Route{Prefix: other.rid + "/32", Protocol: learnedVia(hops), Selected: true,
 				Metric: int(path.Cost), NextHop: nextHop})

@@ -13,6 +13,7 @@ func (a *api) reportRoutes() {
 			}
 		}
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-		w.Write([]byte(report))
+		// nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter - served as text/markdown
+		_, _ = w.Write([]byte(report))
 	})
 }

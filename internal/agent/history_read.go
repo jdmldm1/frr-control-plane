@@ -14,7 +14,7 @@ func readRows[T any](db *sql.DB, scan func(*sql.Rows) (T, error), query string, 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []T{}
 	for rows.Next() {
 		v, err := scan(rows)

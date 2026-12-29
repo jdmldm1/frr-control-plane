@@ -35,7 +35,8 @@ func (r VtyshRunner) Run(ctx context.Context, command string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, argv[0], append(argv[1:], "-c", command)...).Output()
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command - argv is the operator's -vtysh flag; commands are fixed show commands
+	out, err := exec.CommandContext(ctx, argv[0], append(argv[1:], "-c", command)...).Output() // #nosec G204 -- argv comes from the operator's -vtysh flag; commands are fixed show commands
 	if err != nil {
 		return nil, fmt.Errorf("%s -c %q: %w", strings.Join(argv, " "), command, err)
 	}

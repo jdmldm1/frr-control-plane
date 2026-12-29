@@ -27,7 +27,7 @@ func postJSON(client *http.Client, url string, body any) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("%s", resp.Status)
 	}

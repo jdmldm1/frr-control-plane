@@ -98,18 +98,18 @@ func ServeEcho(ctx context.Context, port int) error {
 		case <-ctx.Done():
 			return nil
 		case <-t.C:
-			scan()
+			_ = scan()
 		}
 	}
 }
 
 func echo(ctx context.Context, pc net.PacketConn, counts *sessions) {
-	go func() { <-ctx.Done(); pc.Close() }()
+	go func() { <-ctx.Done(); _ = pc.Close() }()
 	buf := make([]byte, 64)
 	for {
 		n, from, err := pc.ReadFrom(buf)
 		if err != nil {
-			pc.Close()
+			_ = pc.Close()
 			return
 		}
 		if n < packetSize || binary.BigEndian.Uint32(buf) != probeMagic {
@@ -120,6 +120,6 @@ func echo(ctx context.Context, pc net.PacketConn, counts *sessions) {
 		query := binary.BigEndian.Uint32(buf[4:])&queryFlag != 0
 		got := counts.record(binary.BigEndian.Uint64(buf[24:]), !query)
 		binary.BigEndian.PutUint32(buf[32:], got)
-		pc.WriteTo(buf[:n], from)
+		_, _ = pc.WriteTo(buf[:n], from)
 	}
 }

@@ -65,7 +65,7 @@ func OpenHistory(path string, retention time.Duration) (*HistoryDB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(schema); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("history schema: %w", err)
 	}
 	return &HistoryDB{db: db, retention: retention, ReplayRetention: defaultFrameKeep}, nil
@@ -78,7 +78,7 @@ func (h *HistoryDB) write(now time.Time, nodes []NodeSampleRow, links []LinkSamp
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var failed error
 	exec := func(query string, args ...any) {
 		if failed == nil {
@@ -131,7 +131,7 @@ func (h *HistoryDB) saveMeta(key, value string) error {
 
 func (h *HistoryDB) loadMeta(key string) string {
 	var value string
-	h.db.QueryRow(`SELECT value FROM meta WHERE key = ?`, key).Scan(&value)
+	_ = h.db.QueryRow(`SELECT value FROM meta WHERE key = ?`, key).Scan(&value)
 	return value
 }
 
@@ -159,7 +159,7 @@ func unpackTopology(b []byte) (Topology, error) {
 	if err != nil {
 		return t, err
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	err = json.NewDecoder(zr).Decode(&t)
 	return t, err
 }

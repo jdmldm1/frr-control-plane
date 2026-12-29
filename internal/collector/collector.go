@@ -255,7 +255,7 @@ func localAddrFor(ifs []model.Interface, peer string) string {
 }
 
 func (c *Collector) linkSpeed(dev string) int {
-	b, err := os.ReadFile(filepath.Join(c.SysfsRoot, dev, "speed"))
+	b, err := os.ReadFile(filepath.Join(c.SysfsRoot, dev, "speed")) // #nosec G304 -- sysfs path for a local interface name
 	if err != nil {
 		return 0
 	}
@@ -268,7 +268,7 @@ func (c *Collector) linkSpeed(dev string) int {
 
 func (c *Collector) fillSysfsCounters(ifs []model.Interface) {
 	read := func(dev, name string) uint64 {
-		b, err := os.ReadFile(filepath.Join(c.SysfsRoot, dev, "statistics", name))
+		b, err := os.ReadFile(filepath.Join(c.SysfsRoot, dev, "statistics", name)) // #nosec G304 -- sysfs path for a local interface name
 		if err != nil {
 			return 0
 		}
